@@ -101,6 +101,12 @@ It reports 16 late jobs, the worst frozen for 399.65 ms, cause priority inversio
 CPU. The same car with inheritance on (`relay-inheritance-on.txt.gz`) has no late job
 in 1,670.
 
+## Learn it step by step
+
+[docs/codelab-find-a-missed-deadline.md](docs/codelab-find-a-missed-deadline.md) is a
+30-minute codelab: read one late cycle in the trace by hand, then let the tool walk the
+chain, meet two bugs with the same numbers, fix one and prove the fix.
+
 ## As a gate in continuous integration
 
 ```bash

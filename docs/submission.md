@@ -1,14 +1,15 @@
 # Devpost draft: Deadline Detective
 
 Category: **Developer Tooling & Host Tools**. Bonus entries: **Best Codelab / Tutorial**
-(the codelab is still to be written: "Find why a QNX thread missed its deadline, from a
-kernel trace") and **Best use of QNX-specific Technologies**.
+(docs/codelab-find-a-missed-deadline.md: find why a QNX thread missed its deadline, from a
+kernel trace) and **Best use of QNX-specific Technologies**.
 
 Video rules: under 3 minutes, public on YouTube, no copyrighted music, no third-party
 logos or trademarks on screen.
 
-Status on 8 December 2026: the tool, the tests and the sample traces are done. The video,
-the codelab and the public repository are not.
+Status on 8 December 2026: the tool, the tests, the sample traces and the codelab are done.
+The video (`video/deadline-detective.mp4`, rendered from `viz/video/v1.js`) carries a
+stand-in computer voice. The repository is not public yet.
 
 ## Project name
 
