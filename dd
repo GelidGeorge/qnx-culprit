@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Deadline Detective. Run "./dd --help". Needs Python 3.8 or newer, nothing else.
+exec env PYTHONPATH="$(cd "$(dirname "$0")" && pwd)/host${PYTHONPATH:+:$PYTHONPATH}" python3 -m dd "$@"

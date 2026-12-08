@@ -1,0 +1,6 @@
+planner bug=none prio=30
+logger bug=none
+sensor_srv bug=none fixed_prio=0
+motor_ctl bug=none period=1000us deadline=700us
+motor_ctl: bug=none cycles=3000 misses=0 (0.00%) mean_resp=229us worst_resp=632us at cycle 1147
+-rw-r--r--  2 root root 4938901 2026-11-29 13:47 /dev/shmem/dd_none.kev

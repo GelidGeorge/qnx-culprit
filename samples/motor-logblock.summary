@@ -1,0 +1,6 @@
+planner bug=logblock prio=30
+logger bug=logblock
+sensor_srv bug=logblock fixed_prio=0
+motor_ctl bug=logblock period=1000us deadline=700us
+motor_ctl: bug=logblock cycles=3000 misses=90 (3.00%) mean_resp=301us worst_resp=2777us at cycle 400
+-rw-r--r--  2 root root 4981981 2026-11-29 13:47 /dev/shmem/dd_logblock.kev

@@ -1,0 +1,6 @@
+logger bug=inversion
+sensor_srv bug=inversion fixed_prio=1
+planner bug=inversion prio=30
+motor_ctl bug=inversion period=1000us deadline=700us
+motor_ctl: bug=inversion cycles=3000 misses=1144 (38.13%) mean_resp=1550us worst_resp=6652us at cycle 2313
+-rw-r--r--  2 root root 5119215 2026-11-29 13:47 /dev/shmem/dd_inversion.kev

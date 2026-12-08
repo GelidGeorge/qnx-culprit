@@ -1,0 +1,6 @@
+planner bug=hog prio=60
+logger bug=hog
+sensor_srv bug=hog fixed_prio=0
+motor_ctl bug=hog period=1000us deadline=700us
+motor_ctl: bug=hog cycles=3000 misses=1144 (38.13%) mean_resp=1545us worst_resp=6274us at cycle 780
+-rw-r--r--  2 root root 4868995 2026-11-29 13:47 /dev/shmem/dd_hog.kev

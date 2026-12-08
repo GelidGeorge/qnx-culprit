@@ -1,0 +1,10 @@
+# build outputs
+target/build/
+__pycache__/
+# full-size recorded traces (the compressed ones in samples/ are committed)
+traces/
+report.html
+# never commit keys or licences
+*.pem
+*.key
+id_ed25519*
