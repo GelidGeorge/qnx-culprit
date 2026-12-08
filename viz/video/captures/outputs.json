@@ -1,0 +1,74 @@
+{
+ "inv": [
+  "Deadline Detective: motor-inversion.txt.gz",
+  "  QNX 8.0.0 on QEMU_virt, 4.001 s of trace",
+  "  thread motor_ctl: 3000 jobs, deadline 700 \u00b5s",
+  "  response time: mean 1.55 ms, 99% under 6.27 ms, worst 6.65 ms",
+  "  RESULT: 1144 of 3000 jobs late (38.13%).",
+  "",
+  "  Cause 1: Priority inversion  (1144 late jobs)",
+  "    What happened: motor_ctl (priority 50) was held up by lower-priority planner (priority 30), which had the CPU while sensor_srv waited for it.",
+  "    It happened 143 times; 1001 more jobs were late only because they started behind those.",
+  "    Where the time went: lower-priority thread had the CPU 96%, waiting on a server 2%, its own work 2%",
+  "    Proof: sensor_srv ran at priority 10 while serving a priority-50 client. It did not inherit.",
+  "    Worst case: job 2313 took 6.65 ms (at 2.6212 s)",
+  "    Check it yourself: trace lines 248473, 248474, 252346, 252360",
+  "    Fix: The server did not take on its client's priority. On QNX it does by default: check that the server's channel is not created with _NTO_CHF_FIXED_PRIORITY, and that the work is done in the thread that received the message, not handed to a low-priority worker."
+ ],
+ "hog": [
+  "Deadline Detective: motor-hog.txt.gz",
+  "  QNX 8.0.0 on QEMU_virt, 4.001 s of trace",
+  "  thread motor_ctl: 3000 jobs, deadline 700 \u00b5s",
+  "  response time: mean 1.54 ms, 99% under 6.26 ms, worst 6.27 ms",
+  "  RESULT: 1144 of 3000 jobs late (38.13%).",
+  "",
+  "  Cause 1: Pushed aside by a thread of the same or higher priority  (1144 late jobs)",
+  "    What happened: motor_ctl (priority 50) could not get the CPU: planner (priority 60).",
+  "    It happened 143 times; 1001 more jobs were late only because they started behind those.",
+  "    Where the time went: same or higher priority thread had the CPU 96%, waiting on a server 2%, its own work 2%",
+  "    Worst case: job 150 took 6.27 ms (at 0.4589 s)",
+  "    Check it yourself: trace lines 27096, 27189, 27227, 27238",
+  "    Fix: Decide which of the two must win. Lower the other thread's priority below 50, or give it a budget (SCHED_SPORADIC) so it cannot run for this long."
+ ],
+ "cmp": [
+  "                motor-inversion.txt.gz       motor-none.txt.gz",
+  "jobs                              3000                    3000",
+  "late jobs                         1144                       0",
+  "late %                           38.13                     0.0",
+  "mean response                  1.55 ms                  229 \u00b5s",
+  "99% under                      6.27 ms                  276 \u00b5s",
+  "worst response                 6.65 ms                  632 \u00b5s",
+  "causes in motor-inversion.txt.gz: Priority inversion (1144)",
+  "causes in motor-none.txt.gz: none",
+  "VERDICT: fixed. No job is late any more."
+ ],
+ "rel": [
+  "Deadline Detective: relay-inheritance-off.txt.gz",
+  "  QNX 8.0.0 on QEMU_virt, 8.0 s of trace",
+  "  thread driver: 444 jobs, deadline 2.00 ms",
+  "  response time: mean 13.73 ms, 99% under 394.50 ms, worst 399.65 ms",
+  "  RESULT: 16 of 444 jobs late (3.6%).",
+  "",
+  "  Cause 1: Priority inversion  (16 late jobs)",
+  "    What happened: driver (priority 30) was held up by lower-priority maker_a/maker_a-busy (priority 20), which had the CPU while relayd/thread 1 waited for it.",
+  "    Where the time went: lower-priority thread had the CPU 100%",
+  "    Proof: relayd/thread 1 ran at priority 10 while serving a priority-30 client. It did not inherit.",
+  "    Worst case: job 310 took 399.65 ms (at 5.9112 s)",
+  "    Check it yourself: trace lines 413104, 413133, 413134, 424948, 424959",
+  "    Fix: The server did not take on its client's priority. On QNX it does by default: check that the server's channel is not created with _NTO_CHF_FIXED_PRIORITY, and that the work is done in the thread that received the message, not handed to a low-priority worker."
+ ],
+ "tst": [
+  "Ran 9 tests in 4.706s",
+  "",
+  "OK"
+ ],
+ "gate": 1,
+ "summ": [
+  "logger bug=inversion",
+  "sensor_srv bug=inversion fixed_prio=1",
+  "planner bug=inversion prio=30",
+  "motor_ctl bug=inversion period=1000us deadline=700us",
+  "motor_ctl: bug=inversion cycles=3000 misses=1144 (38.13%) mean_resp=1550us worst_resp=6652us at cycle 2313",
+  "-rw-r--r--  2 root root 5119215 2026-11-29 13:47 /dev/shmem/dd_inversion.kev"
+ ]
+}

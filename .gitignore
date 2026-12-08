@@ -8,3 +8,6 @@ report.html
 *.pem
 *.key
 id_ed25519*
+# video build files and rendered videos
+viz/video/.build/
+video/*.mp4
