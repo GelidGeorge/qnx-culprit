@@ -1,15 +1,15 @@
 /*
  * motor_ctl: the 1 kHz control loop whose deadline we care about.
  *
- * A periodic timer delivers a pulse every DD_PERIOD_US. Each cycle reads the
+ * A periodic timer delivers a pulse every DEMO_PERIOD_US. Each cycle reads the
  * sensor (/dev/sensor, served by sensor_srv), runs the control law, and every
- * DD_LOG_EVERY cycles logs a status line. A cycle must finish within
- * DD_DEADLINE_US of its ideal release time (t0 + n * period).
+ * DEMO_LOG_EVERY cycles logs a status line. A cycle must finish within
+ * DEMO_DEADLINE_US of its ideal release time (t0 + n * period).
  *
  * Logging is a non-blocking pulse to the logger. With "-b logblock" it becomes a
  * synchronous MsgSend(), which blocks the loop while the logger does slow I/O.
  *
- * Trace markers (user events, see dd.h) record releases, sensor round trips,
+ * Trace markers (user events, see demo.h) record releases, sensor round trips,
  * logging and deadline misses so the analyzer can line them up with kernel events.
  *
  *   motor_ctl [-b bug] [-d seconds]
@@ -22,14 +22,14 @@
 #include <signal.h>
 #include <time.h>
 #include <sys/dispatch.h>
-#include "dd.h"
+#include "demo.h"
 
 int main(int argc, char **argv)
 {
-    enum dd_bug bug = DD_BUG_NONE;
+    enum demo_bug bug = DEMO_BUG_NONE;
     int secs = 5, opt;
     while ((opt = getopt(argc, argv, "b:d:")) != -1) {
-        if (opt == 'b') bug = dd_parse_bug(optarg);
+        if (opt == 'b') bug = demo_parse_bug(optarg);
         if (opt == 'd') secs = atoi(optarg);
     }
     if ((int)bug < 0 || secs <= 0) {
@@ -37,40 +37,40 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (dd_setup_thread("motor_ctl", DD_PRIO_MOTOR) == -1) return 1;
+    if (demo_setup_thread("motor_ctl", DEMO_PRIO_MOTOR) == -1) return 1;
 
     int sensor = -1;
-    for (int i = 0; i < 50 && (sensor = open(DD_SENSOR_PATH, O_RDONLY)) == -1; i++) usleep(100000);
-    if (sensor == -1) { perror("open " DD_SENSOR_PATH); return 1; }
+    for (int i = 0; i < 50 && (sensor = open(DEMO_SENSOR_PATH, O_RDONLY)) == -1; i++) usleep(100000);
+    if (sensor == -1) { perror("open " DEMO_SENSOR_PATH); return 1; }
 
     int log_coid = -1;
-    for (int i = 0; i < 50 && (log_coid = name_open(DD_LOGGER_NAME, 0)) == -1; i++) usleep(100000);
-    if (log_coid == -1) { perror("name_open " DD_LOGGER_NAME); return 1; }
+    for (int i = 0; i < 50 && (log_coid = name_open(DEMO_LOGGER_NAME, 0)) == -1; i++) usleep(100000);
+    if (log_coid == -1) { perror("name_open " DEMO_LOGGER_NAME); return 1; }
 
     int chid = ChannelCreate(_NTO_CHF_PRIVATE);
     int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
     if (chid == -1 || coid == -1) { perror("channel"); return 1; }
 
     struct sigevent ev;
-    SIGEV_PULSE_INIT(&ev, coid, DD_PRIO_MOTOR, DD_PULSE_TICK, 0);
+    SIGEV_PULSE_INIT(&ev, coid, DEMO_PRIO_MOTOR, DEMO_PULSE_TICK, 0);
     timer_t tid;
     if (timer_create(CLOCK_MONOTONIC, &ev, &tid) == -1) { perror("timer_create"); return 1; }
     struct itimerspec its = {
-        .it_value    = { 0, DD_PERIOD_US * 1000L },
-        .it_interval = { 0, DD_PERIOD_US * 1000L },
+        .it_value    = { 0, DEMO_PERIOD_US * 1000L },
+        .it_interval = { 0, DEMO_PERIOD_US * 1000L },
     };
 
     char banner[64];
     snprintf(banner, sizeof banner, "motor_ctl bug=%s period=%dus deadline=%dus",
-             dd_bug_name(bug), DD_PERIOD_US, DD_DEADLINE_US);
-    dd_trace_str(1, banner);
+             demo_bug_name(bug), DEMO_PERIOD_US, DEMO_DEADLINE_US);
+    demo_trace_str(1, banner);
     printf("%s\n", banner);
     fflush(stdout);
 
     if (timer_settime(tid, 0, &its, NULL) == -1) { perror("timer_settime"); return 1; }
 
-    const uint64_t period = DD_PERIOD_US * 1000ull, deadline = DD_DEADLINE_US * 1000ull;
-    const uint32_t ncycles = (uint32_t)secs * (1000000u / DD_PERIOD_US);
+    const uint64_t period = DEMO_PERIOD_US * 1000ull, deadline = DEMO_DEADLINE_US * 1000ull;
+    const uint32_t ncycles = (uint32_t)secs * (1000000u / DEMO_PERIOD_US);
     uint64_t t0 = 0, worst = 0, sum = 0;
     uint32_t misses = 0, worst_cycle = 0;
     struct _pulse pulse;
@@ -81,44 +81,44 @@ int main(int argc, char **argv)
             perror("MsgReceivePulse");
             return 1;
         }
-        uint64_t now = dd_now_ns();
+        uint64_t now = demo_now_ns();
         if (n == 0) t0 = now;
         uint64_t release = t0 + n * period;
-        dd_trace(DD_EV_CYCLE_START, (int)n, (int)((now - release) / 1000));
+        demo_trace(DEMO_EV_CYCLE_START, (int)n, (int)((now - release) / 1000));
 
         /* 1. read the sensor (MsgSend to sensor_srv under the hood) */
         int32_t sample = 0;
-        uint64_t t = dd_now_ns();
-        dd_trace(DD_EV_SENSOR_REQ, (int)n, 0);
+        uint64_t t = demo_now_ns();
+        demo_trace(DEMO_EV_SENSOR_REQ, (int)n, 0);
         if (read(sensor, &sample, sizeof sample) != (ssize_t)sizeof sample) {
             perror("read sensor");
             return 1;
         }
-        dd_trace(DD_EV_SENSOR_REPLY, (int)n, (int)((dd_now_ns() - t) / 1000));
+        demo_trace(DEMO_EV_SENSOR_REPLY, (int)n, (int)((demo_now_ns() - t) / 1000));
 
         /* 2. control law */
-        dd_spin_us(DD_MOTOR_WORK_US);
+        demo_spin_us(DEMO_MOTOR_WORK_US);
 
         /* 3. status log */
-        if (n % DD_LOG_EVERY == 0) {
-            t = dd_now_ns();
-            if (bug == DD_BUG_LOGBLOCK) {                              /* THE BUG */
-                dd_trace(DD_EV_LOG_SEND, (int)n, 1);
-                struct dd_log_msg m = { .type = DD_LOG_MSG_TYPE, .cycle = n };
+        if (n % DEMO_LOG_EVERY == 0) {
+            t = demo_now_ns();
+            if (bug == DEMO_BUG_LOGBLOCK) {                              /* THE BUG */
+                demo_trace(DEMO_EV_LOG_SEND, (int)n, 1);
+                struct demo_log_msg m = { .type = DEMO_LOG_MSG_TYPE, .cycle = n };
                 snprintf(m.text, sizeof m.text, "cycle %u sample %d", n, (int)sample);
                 MsgSend(log_coid, &m, sizeof m, NULL, 0);
             } else {
-                dd_trace(DD_EV_LOG_SEND, (int)n, 0);
-                MsgSendPulse(log_coid, DD_PRIO_LOGGER, DD_PULSE_LOG, (int)n);
+                demo_trace(DEMO_EV_LOG_SEND, (int)n, 0);
+                MsgSendPulse(log_coid, DEMO_PRIO_LOGGER, DEMO_PULSE_LOG, (int)n);
             }
-            dd_trace(DD_EV_LOG_DONE, (int)n, (int)((dd_now_ns() - t) / 1000));
+            demo_trace(DEMO_EV_LOG_DONE, (int)n, (int)((demo_now_ns() - t) / 1000));
         }
 
-        uint64_t resp = dd_now_ns() - release;
-        dd_trace(DD_EV_CYCLE_END, (int)n, (int)(resp / 1000));
+        uint64_t resp = demo_now_ns() - release;
+        demo_trace(DEMO_EV_CYCLE_END, (int)n, (int)(resp / 1000));
         if (resp > deadline) {
             misses++;
-            dd_trace(DD_EV_DEADLINE_MISS, (int)n, (int)((resp - deadline) / 1000));
+            demo_trace(DEMO_EV_DEADLINE_MISS, (int)n, (int)((resp - deadline) / 1000));
         }
         sum += resp;
         if (resp > worst) { worst = resp; worst_cycle = n; }
@@ -126,7 +126,7 @@ int main(int argc, char **argv)
 
     timer_delete(tid);
     printf("motor_ctl: bug=%s cycles=%u misses=%u (%.2f%%) mean_resp=%lluus worst_resp=%lluus at cycle %u\n",
-           dd_bug_name(bug), ncycles, misses, 100.0 * misses / ncycles,
+           demo_bug_name(bug), ncycles, misses, 100.0 * misses / ncycles,
            (unsigned long long)(sum / ncycles / 1000), (unsigned long long)(worst / 1000), worst_cycle);
     return 0;
 }

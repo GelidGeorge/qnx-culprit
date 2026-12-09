@@ -1,9 +1,9 @@
-"""Deadline Detective: which deadline was missed on QNX, and why.
+"""Holdup: which deadline was missed on QNX, and why.
 
-  dd analyze TRACE --events END_CODE --deadline 700us
-  dd analyze TRACE --thread NAME     --deadline 10ms
-  dd compare BEFORE AFTER (same options)
-  dd threads TRACE
+  holdup analyze TRACE --events END_CODE --deadline 700us
+  holdup analyze TRACE --thread NAME     --deadline 10ms
+  holdup compare BEFORE AFTER (same options)
+  holdup threads TRACE
 
 TRACE is the text `traceprinter -f file.kev` writes. Options:
   --events N     jobs are marked by user trace event N: d0 = job number, d1 = µs since due
@@ -37,20 +37,20 @@ def run(path, a):
     if a.events is not None:
         jobs = an.jobs_from_events(tr, a.events)
         if not jobs:
-            sys.exit(f"dd: no user trace event {a.events} in {path}")
+            sys.exit(f"holdup: no user trace event {a.events} in {path}")
     else:
         ths = tr.find_threads(a.thread)
         if not ths:
-            sys.exit(f"dd: no thread matching '{a.thread}' in {path} (try: dd threads {path})")
+            sys.exit(f"holdup: no thread matching '{a.thread}' in {path} (try: holdup threads {path})")
         jobs = max((an.jobs_from_thread(tr, th, a.wait_on) for th in ths), key=len)
         if not jobs:
-            sys.exit(f"dd: thread '{a.thread}' never waits for work in MsgReceive in this trace. "
+            sys.exit(f"holdup: thread '{a.thread}' never waits for work in MsgReceive in this trace. "
                      "If it waits by a blocking read on a server, name that server with --wait-on.")
     return an.analyze(tr, jobs, a.deadline)
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="dd", description=__doc__,
+    p = argparse.ArgumentParser(prog="holdup", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 

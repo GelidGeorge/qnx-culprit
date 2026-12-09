@@ -3,7 +3,7 @@ time went.
 
 A *job* is one piece of work with a deadline. Jobs are found in one of two ways:
 
-  events   the program marks them with two user trace events (see target/include/dd.h):
+  events   the program marks them with two user trace events (see target/include/demo.h):
            END(d0 = job number, d1 = microseconds since the job was due).
   thread   no markers: a job runs from the moment the thread is woken until it next
            waits for work (blocks in MsgReceive).

@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Deadline Detective · film</title>
+<title>Holdup · film</title>
 <style>
   /* Colour code, the same in every scene:
        blue   = QNX and the tool: the names, the active step, the line being explained
@@ -293,7 +293,7 @@ async function seekNow(t) {
 
 /* colour code for the spoken sentence: names blue, measurements amber, bad outcome red, good outcome green */
 const TINT = [
-  [/\b(QNX|Deadline Detective|priority inversion|priority inheritance|kernel trace)\b/, "b"],
+  [/\b(QNX|Holdup|priority inversion|priority inheritance|kernel trace)\b/, "b"],
   [/\b(?:[a-z]+[- ])?(?:\d[\d,.]*|[a-z]+) (?:milliseconds?|microseconds?|metres|kilometres an hour|percent)\b/i, "a"],
   [/\b(?:nobody crashes|nobody does|no crash|none|in time)\b/i, "g"],
   [/\b(?:pile-up|crash(?:es|ed)?)\b/i, "r"],

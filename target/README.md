@@ -7,7 +7,7 @@ Four QNX 8.0 processes, all pinned to CPU 0 and scheduled SCHED_FIFO:
 | `motor_ctl` | 50 | 1 kHz loop driven by a timer pulse. Each cycle reads `/dev/sensor`, runs the control law (100 µs) and logs every 100 cycles. Deadline: 700 µs after its ideal release. |
 | `sensor_srv` | 10 (inherits) | Resource manager for `/dev/sensor`. 150 µs of work per `read()`. |
 | `planner` | 30 | Bursty background work: 6 ms of compute, then 14 ms of sleep. |
-| `logger` | 10 (inherits) | Log server (`name_attach` "dd_logger"). Pulses are cheap; a synchronous message costs 2.5 ms of "I/O". |
+| `logger` | 10 (inherits) | Log server (`name_attach` "demo_logger"). Pulses are cheap; a synchronous message costs 2.5 ms of "I/O". |
 
 ## Bugs (`-b <bug>`, same flag for every process)
 
@@ -27,11 +27,11 @@ Measured on the patched-QEMU hvf VM (2026-11-29), 3 s per run:
 | hog | 1,144 (38%) | 1,545 µs | 6,274 µs |
 | logblock | 90 (3%) | 301 µs | 2,777 µs |
 
-`inversion` and `hog` produce the same miss statistics. Only the kernel trace tells them apart, which is the case for Deadline Detective.
+`inversion` and `hog` produce the same miss statistics. Only the kernel trace tells them apart, which is the case for Holdup.
 
 ## Trace markers
 
-Each process emits simple user events (`TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, code, d0, d1)`), with codes defined in `include/dd.h`:
+Each process emits simple user events (`TraceEvent(_NTO_TRACE_INSERTSUSEREVENT, code, d0, d1)`), with codes defined in `include/demo.h`:
 - 100 / 101 / 102: cycle start / end / deadline miss
 - 110 / 111: sensor request / reply
 - 120 / 121: log send / done
@@ -45,8 +45,8 @@ Each process also emits a string event (code 1) at startup naming the bug that's
 
 ```bash
 ./vm/boot-qemu.sh -d                       # boot the QNX VM (hvf)
-./deadline-detective/target/deploy.sh      # build in the container, copy to /tmp/dd
-./deadline-detective/target/scenario.sh inversion 3
+./holdup/target/deploy.sh      # build in the container, copy to /tmp/holdup
+./holdup/target/scenario.sh inversion 3
 ```
 
-`scenario.sh` runs `run_demo.sh` on the target, which starts the system and records `tracelogger -w` for the run. It then copies the `.kev` file to `deadline-detective/traces/<bug>.kev` and decodes it with the host `traceprinter` into `<bug>.txt`.
+`scenario.sh` runs `run_demo.sh` on the target, which starts the system and records `tracelogger -w` for the run. It then copies the `.kev` file to `holdup/traces/<bug>.kev` and decodes it with the host `traceprinter` into `<bug>.txt`.

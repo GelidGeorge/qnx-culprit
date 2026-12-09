@@ -1,6 +1,6 @@
 {
  "inv": [
-  "Deadline Detective: motor-inversion.txt.gz",
+  "Holdup: motor-inversion.txt.gz",
   "  QNX 8.0.0 on QEMU_virt, 4.001 s of trace",
   "  thread motor_ctl: 3000 jobs, deadline 700 \u00b5s",
   "  response time: mean 1.55 ms, 99% under 6.27 ms, worst 6.65 ms",
@@ -16,7 +16,7 @@
   "    Fix: The server did not take on its client's priority. On QNX it does by default: check that the server's channel is not created with _NTO_CHF_FIXED_PRIORITY, and that the work is done in the thread that received the message, not handed to a low-priority worker."
  ],
  "hog": [
-  "Deadline Detective: motor-hog.txt.gz",
+  "Holdup: motor-hog.txt.gz",
   "  QNX 8.0.0 on QEMU_virt, 4.001 s of trace",
   "  thread motor_ctl: 3000 jobs, deadline 700 \u00b5s",
   "  response time: mean 1.54 ms, 99% under 6.26 ms, worst 6.27 ms",
@@ -43,7 +43,7 @@
   "VERDICT: fixed. No job is late any more."
  ],
  "rel": [
-  "Deadline Detective: relay-inheritance-off.txt.gz",
+  "Holdup: relay-inheritance-off.txt.gz",
   "  QNX 8.0.0 on QEMU_virt, 8.0 s of trace",
   "  thread driver: 444 jobs, deadline 2.00 ms",
   "  response time: mean 13.73 ms, 99% under 394.50 ms, worst 399.65 ms",

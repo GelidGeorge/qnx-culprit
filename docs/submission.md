@@ -1,4 +1,4 @@
-# Devpost draft: Deadline Detective
+# Devpost draft: Holdup
 
 Category: **Developer Tooling & Host Tools**. Bonus entries: **Best Codelab / Tutorial**
 (docs/codelab-find-a-missed-deadline.md: find why a QNX thread missed its deadline, from a
@@ -8,12 +8,12 @@ Video rules: under 3 minutes, public on YouTube, no copyrighted music, no third-
 logos or trademarks on screen.
 
 Status on 8 December 2026: the tool, the tests, the sample traces and the codelab are done.
-The video (`video/deadline-detective.mp4`, rendered from `viz/video/v1.js`) carries a
+The video (`video/holdup.mp4`, rendered from `viz/video/v1.js`) carries a
 stand-in computer voice. The repository is not public yet.
 
 ## Project name
 
-Deadline Detective
+Holdup
 
 ## Tagline
 
@@ -29,7 +29,7 @@ already knows which threads to look at and when. I wanted the trace to answer th
 question by itself.
 
 ### What it does
-Deadline Detective is a host tool (macOS, Linux or Windows) that reads a QNX 8.0 kernel
+Holdup is a host tool (macOS, Linux or Windows) that reads a QNX 8.0 kernel
 trace and reports:
 
 - **which jobs were late**, how late, and how often;
@@ -39,7 +39,7 @@ trace and reports:
 - **the proof**: the priority the server really ran at while serving its client, and the
   trace line numbers each statement rests on;
 - **the QNX-specific fix** for that cause;
-- **before and after**: `dd compare` puts two traces side by side and says whether the fix
+- **before and after**: `holdup compare` puts two traces side by side and says whether the fix
   worked;
 - **a gate for continuous integration**: `--gate` fails the build if any job was late.
 
@@ -54,7 +54,7 @@ It works with markers (one user trace event per job) or without changing the pro
 The demo system has two different bugs that give **exactly the same numbers**: 1,144
 late cycles of 3,000. One is a priority inversion (a server created with
 `_NTO_CHF_FIXED_PRIORITY`); the other is another program running at too high a priority.
-No counter tells them apart, and the fixes are opposite. Deadline Detective names each
+No counter tells them apart, and the fixes are opposite. Holdup names each
 one correctly, and shows that the 1,144 misses are 143 incidents.
 
 ### Tested on a program it was not written for
@@ -99,9 +99,9 @@ at while it works for a client.
 ### Evidence of QNX use
 | What | Where |
 |---|---|
-| Reads QNX 8.0 instrumented-kernel traces: thread states, message-passing events, user events | `host/dd/trace.py` |
-| Follows `MsgSend` to the server thread and checks priority inheritance | `host/dd/analyze.py` |
-| Demo system on QNX 8.0: `resmgr_attach`, timer pulses, `name_attach`, `TraceEvent`, `_NTO_CHF_FIXED_PRIORITY` | `target/src/`, `target/include/dd.h` |
+| Reads QNX 8.0 instrumented-kernel traces: thread states, message-passing events, user events | `host/holdup/trace.py` |
+| Follows `MsgSend` to the server thread and checks priority inheritance | `host/holdup/analyze.py` |
+| Demo system on QNX 8.0: `resmgr_attach`, timer pulses, `name_attach`, `TraceEvent`, `_NTO_CHF_FIXED_PRIORITY` | `target/src/`, `target/include/demo.h` |
 | Trace capture and decoding with `tracelogger` and `traceprinter` | `target/run_demo.sh`, `target/scenario.sh` |
 | Recorded QNX 8.0 traces and what the target counted for itself | `samples/` |
 
@@ -131,8 +131,8 @@ GelidGeorge: open an issue on the repository, or write to removed+devpost-qnx@gm
 
 1. The problem: same numbers, two different bugs (20 s)
 2. Record a trace on QNX 8.0 (20 s)
-3. `dd analyze` on the inversion: the cause, the proof, the timeline (50 s)
-4. `dd analyze` on the hog: same numbers, different answer (25 s)
-5. The fix, and `dd compare` before and after (25 s)
+3. `holdup analyze` on the inversion: the cause, the proof, the timeline (50 s)
+4. `holdup analyze` on the hog: same numbers, different answer (25 s)
+5. The fix, and `holdup compare` before and after (25 s)
 6. It works on Relay, a program it was not written for (25 s)
 7. The gate for continuous integration, and the tests (15 s)

@@ -2,10 +2,10 @@
 #include <pthread.h>
 #include <sched.h>
 #include <errno.h>
-#include "dd.h"
+#include "demo.h"
 
 /* Name the calling thread, pin it to CPU 0 and make it SCHED_FIFO at prio. */
-int dd_setup_thread(const char *name, int prio)
+int demo_setup_thread(const char *name, int prio)
 {
     pthread_setname_np(pthread_self(), name);
 
