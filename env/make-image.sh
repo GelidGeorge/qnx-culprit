@@ -4,13 +4,13 @@
 # Needs: the SDP installed (env/install-sdp.sh) and the QEMU target packages (env/install-pkgs.sh).
 #
 # Workspace layout (QNX_ROOT, the folder that holds this repository):
-#   QNX_ROOT/qnx800   SDP        QNX_ROOT/holdup  this repository
+#   QNX_ROOT/qnx800   SDP        QNX_ROOT/culprit  this repository
 #   QNX_ROOT/.qnx     licence    QNX_ROOT/vm                  generated: image, key, patched QEMU
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 mkdir -p "$ROOT/vm/ssh" "$ROOT/vm/qemu-aarch64"
-[ -f "$ROOT/vm/ssh/id_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -f "$ROOT/vm/ssh/id_ed25519" -C holdup-target
+[ -f "$ROOT/vm/ssh/id_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -f "$ROOT/vm/ssh/id_ed25519" -C culprit-target
 "$HERE/qnx-env.sh" run 'source ~/qnx800/qnxsdp-env.sh >/dev/null && cd ~/qnxprojects/vm/qemu-aarch64 &&
   mkqnximage --type=qemu --arch=aarch64le --ip=dhcp --hostname=qnxtarget \
              --ssh-ident=$HOME/qnxprojects/vm/ssh/id_ed25519.pub --noprompt'

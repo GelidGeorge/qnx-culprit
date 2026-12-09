@@ -27,7 +27,7 @@ Measured on the patched-QEMU hvf VM (2026-11-29), 3 s per run:
 | hog | 1,144 (38%) | 1,545 µs | 6,274 µs |
 | logblock | 90 (3%) | 301 µs | 2,777 µs |
 
-`inversion` and `hog` produce the same miss statistics. Only the kernel trace tells them apart, which is the case for Holdup.
+`inversion` and `hog` produce the same miss statistics. Only the kernel trace tells them apart, which is the case for Culprit.
 
 ## Trace markers
 
@@ -45,8 +45,8 @@ Each process also emits a string event (code 1) at startup naming the bug that's
 
 ```bash
 ./vm/boot-qemu.sh -d                       # boot the QNX VM (hvf)
-./holdup/target/deploy.sh      # build in the container, copy to /tmp/holdup
-./holdup/target/scenario.sh inversion 3
+./culprit/target/deploy.sh      # build in the container, copy to /tmp/culprit
+./culprit/target/scenario.sh inversion 3
 ```
 
-`scenario.sh` runs `run_demo.sh` on the target, which starts the system and records `tracelogger -w` for the run. It then copies the `.kev` file to `holdup/traces/<bug>.kev` and decodes it with the host `traceprinter` into `<bug>.txt`.
+`scenario.sh` runs `run_demo.sh` on the target, which starts the system and records `tracelogger -w` for the run. It then copies the `.kev` file to `culprit/traces/<bug>.kev` and decodes it with the host `traceprinter` into `<bug>.txt`.

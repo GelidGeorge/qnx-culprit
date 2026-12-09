@@ -1,4 +1,4 @@
-"""Run Holdup on the recorded QNX 8.0 traces in samples/ and check that it
+"""Run Culprit on the recorded QNX 8.0 traces in samples/ and check that it
 reaches the known answer for each. Run from the repository root:
 
     python3 -m unittest discover -s tests -v
@@ -10,8 +10,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "host"))
 
-from holdup import analyze as an          # noqa: E402
-from holdup.trace import parse            # noqa: E402
+from culprit import analyze as an          # noqa: E402
+from culprit.trace import parse            # noqa: E402
 
 
 def motor(bug):

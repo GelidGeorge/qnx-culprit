@@ -1,15 +1,15 @@
-# Holdup: which deadline was missed on QNX, and why
+# Culprit: which deadline was missed on QNX, and why
 
 A real-time program on QNX 8.0 misses its deadline now and then. The kernel trace holds
-the reason, but it is hundreds of thousands of lines. **Holdup reads the
+the reason, but it is hundreds of thousands of lines. **Culprit reads the
 trace and tells you which jobs were late, what held them up, the proof, and the fix.**
 
 It is a host tool (macOS, Linux or Windows; Python 3, nothing to install) for the text
 that QNX's own `traceprinter` writes.
 
 ```text
-$ ./holdup analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us
-Holdup: motor-inversion.txt.gz
+$ ./culprit analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us
+Culprit: motor-inversion.txt.gz
   QNX 8.0.0 on QEMU_virt, 4.001 s of trace
   thread motor_ctl: 3000 jobs, deadline 700 µs
   response time: mean 1.55 ms, 99% under 6.27 ms, worst 6.65 ms
@@ -37,7 +37,7 @@ late cycles out of 3,000**, with the same mean and nearly the same worst case. N
 counter or log tells them apart. The kernel trace does, and the fixes are opposite:
 one is a channel flag on the server, the other is the priority of a different program.
 
-Finding that by hand means knowing which threads to look at and when. Holdup
+Finding that by hand means knowing which threads to look at and when. Culprit
 does the walk for you, and it does not guess: every number is a sum of intervals read
 from the trace, and every finding lists the trace lines it rests on.
 
@@ -46,15 +46,15 @@ from the trace, and every finding lists the trace lines it rests on.
 Recorded QNX 8.0 traces are in `samples/`.
 
 ```bash
-./holdup analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us --html report.html
+./culprit analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us --html report.html
 ```
 
 ```bash
-./holdup analyze samples/motor-hog.txt.gz --events 101 --deadline 700us
+./culprit analyze samples/motor-hog.txt.gz --events 101 --deadline 700us
 ```
 
 ```bash
-./holdup compare samples/motor-inversion.txt.gz samples/motor-none.txt.gz --events 101 --deadline 700us
+./culprit compare samples/motor-inversion.txt.gz samples/motor-none.txt.gz --events 101 --deadline 700us
 ```
 
 ```bash
@@ -93,7 +93,7 @@ began the chain, so 1,144 misses read as "143 incidents", not 1,144 separate pro
 for QNX. Nothing in Relay knows about this tool.
 
 ```bash
-./holdup analyze samples/relay-inheritance-off.txt.gz --thread driver --wait-on carlink --deadline 2ms
+./culprit analyze samples/relay-inheritance-off.txt.gz --thread driver --wait-on carlink --deadline 2ms
 ```
 
 It reports 16 late jobs, the worst frozen for 399.65 ms, cause priority inversion:
@@ -110,7 +110,7 @@ chain, meet two bugs with the same numbers, fix one and prove the fix.
 ## As a gate in continuous integration
 
 ```bash
-./holdup analyze trace.txt --events 101 --deadline 700us --gate
+./culprit analyze trace.txt --events 101 --deadline 700us --gate
 ```
 
 `--gate` exits with status 1 if any job was late, and the report says why. `--json`
@@ -153,14 +153,14 @@ one-time setup in `env/` (the same steps as any QNX 8.0 QEMU target):
 ```
 
 `scenario.sh` runs the system on QNX with that bug, fetches the kernel trace, decodes it
-and runs Holdup on it. Details: [target/README.md](target/README.md).
+and runs Culprit on it. Details: [target/README.md](target/README.md).
 
 ## Evidence of QNX use
 
 | What | Where |
 |---|---|
-| Reads QNX 8.0 instrumented-kernel traces: thread states, `MsgSend`/`MsgReceive`/`MsgReply` events, user events | `host/holdup/trace.py` |
-| Follows QNX message passing to the server thread and checks priority inheritance | `host/holdup/analyze.py` (`_blame_send`, `_blame_ready`) |
+| Reads QNX 8.0 instrumented-kernel traces: thread states, `MsgSend`/`MsgReceive`/`MsgReply` events, user events | `host/culprit/trace.py` |
+| Follows QNX message passing to the server thread and checks priority inheritance | `host/culprit/analyze.py` (`_blame_send`, `_blame_ready`) |
 | Demo system on QNX 8.0: resource manager (`resmgr_attach`), timer pulses, `name_attach`, `TraceEvent` user events, `_NTO_CHF_FIXED_PRIORITY` as the switchable bug | `target/src/`, `target/include/demo.h` |
 | Trace capture with `tracelogger`, decoding with the SDP's `traceprinter` | `target/run_demo.sh`, `target/scenario.sh` |
 | Recorded QNX 8.0 traces, with what the target counted for itself | `samples/` |

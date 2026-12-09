@@ -2,7 +2,7 @@
 
 **What you will do:** take a real-time program on QNX 8.0 that misses its deadline, record
 a kernel trace, and find the cause in it: first by hand, so you know what the trace
-says, then with Holdup. You will meet two bugs with identical symptoms and
+says, then with Culprit. You will meet two bugs with identical symptoms and
 see how the trace tells them apart.
 
 **What you will learn about QNX:**
@@ -68,7 +68,7 @@ demo_trace(DEMO_EV_CYCLE_END, cycle, response_us);    /* code 101 */
 ```
 
 `d0` is the cycle number and `d1` the microseconds since the cycle was due. That one
-line is all a program needs for Holdup to find its jobs. (If you cannot
+line is all a program needs for Culprit to find its jobs. (If you cannot
 change the program, step 8 shows how to do without it.)
 
 ## 4. Read the trace by hand
@@ -114,7 +114,7 @@ CPU instead and at what priority. A four-second trace is about 330,000 lines.
 ## 5. Let the tool walk the chain
 
 ```bash
-./holdup analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us
+./culprit analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us
 ```
 
 ```text
@@ -139,7 +139,7 @@ Three things to notice:
 Now the other bug, with the same symptoms:
 
 ```bash
-./holdup analyze samples/motor-hog.txt.gz --events 101 --deadline 700us
+./culprit analyze samples/motor-hog.txt.gz --events 101 --deadline 700us
 ```
 
 ```text
@@ -158,7 +158,7 @@ The inversion is one flag in `target/src/sensor_srv.c`: the channel must not be 
 with `_NTO_CHF_FIXED_PRIORITY`. Running with `-b none` is the fixed program. Compare:
 
 ```bash
-./holdup compare samples/motor-inversion.txt.gz samples/motor-none.txt.gz --events 101 --deadline 700us
+./culprit compare samples/motor-inversion.txt.gz samples/motor-none.txt.gz --events 101 --deadline 700us
 ```
 
 ```text
@@ -196,7 +196,7 @@ the one-time setup in the README):
 ```
 
 It starts the four processes on QNX with that bug, records, fetches, decodes, and runs
-Holdup on the result.
+Culprit on the result.
 
 ## 8. A program you cannot change
 
@@ -204,11 +204,11 @@ Without markers, name the thread. A job is then one wake-up: from the moment the
 is made READY until it waits for work again.
 
 ```bash
-./holdup threads samples/relay-inheritance-off.txt.gz
+./culprit threads samples/relay-inheritance-off.txt.gz
 ```
 
 ```bash
-./holdup analyze samples/relay-inheritance-off.txt.gz --thread driver --wait-on carlink --deadline 2ms
+./culprit analyze samples/relay-inheritance-off.txt.gz --thread driver --wait-on carlink --deadline 2ms
 ```
 
 This trace is from a different project (a car computer running a message layer called
@@ -221,7 +221,7 @@ the same cause as before: a server that did not inherit.
 In continuous integration, record a trace of your timing test and gate the build on it:
 
 ```bash
-./holdup analyze run.txt --events 101 --deadline 700us --gate
+./culprit analyze run.txt --events 101 --deadline 700us --gate
 ```
 
 The command exits with status 1 if any job was late, and the log already says why.

@@ -5,7 +5,7 @@
 BUG=${1:-none}
 SECS=${2:-3}
 D=$(dirname "$0")
-KEV=/dev/shmem/holdup_${BUG}.kev
+KEV=/dev/shmem/culprit_${BUG}.kev
 
 slay -f motor_ctl sensor_srv planner logger tracelogger >/dev/null 2>&1
 rm -f "$KEV"

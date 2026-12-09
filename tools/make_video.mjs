@@ -2,7 +2,7 @@
 /* Renders one of the films in viz/video to an mp4. No npm packages: Node 22, Google Chrome,
  * ffmpeg and (for the stand-in voice) the Mac's `say`.
  *
- *   node tools/make_video.mjs 1            # viz/video/v1.js -> video/holdup.mp4
+ *   node tools/make_video.mjs 1            # viz/video/v1.js -> video/culprit.mp4
  *   node tools/make_video.mjs 2 --fps 30
  *   node tools/make_video.mjs 1 --audio-only     # narration and timeline only
  *   node tools/make_video.mjs 1 --from 20 --to 30 --out /tmp/part.mp4   # a part, for checking
@@ -25,7 +25,7 @@ const V = args.find(a => /^[0-9]+$/.test(a)) || "1";
 const opt = (name, def) => { const i = args.indexOf("--" + name); return i < 0 ? def : args[i + 1]; };
 const FPS = +opt("fps", 30), VOICE = opt("voice", "Daniel"), RATE = opt("rate", "172");
 const LEAD = 0.3;                                   /* silence before each scene's narration */
-const NAMES = { 1: "holdup" };
+const NAMES = { 1: "culprit" };
 const OUT = opt("out", join(ROOT, "video", `${NAMES[V] || "video-" + V}.mp4`));
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -113,7 +113,7 @@ await new Promise(r => server.listen(0, "127.0.0.1", r));
 const port = server.address().port;
 
 /* ---------- 4. Chrome, driven through its DevTools protocol ---------- */
-const profile = mkdtempSync(join(tmpdir(), "holdup-film-"));
+const profile = mkdtempSync(join(tmpdir(), "culprit-film-"));
 const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1920,1080",
   "--hide-scrollbars", "--mute-audio", "--no-first-run", "--force-device-scale-factor=1", "--enable-webgl", "--ignore-gpu-blocklist", "about:blank"],
   { stdio: ["ignore", "ignore", "pipe"] });

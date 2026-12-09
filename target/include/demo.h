@@ -1,5 +1,5 @@
 /*
- * Holdup demo target: shared definitions.
+ * Culprit demo target: shared definitions.
  *
  * Four processes make a small "motor controller" whose 1 kHz loop has a deadline:
  *   motor_ctl   1 kHz control loop (timer pulse), reads /dev/sensor, logs to logger

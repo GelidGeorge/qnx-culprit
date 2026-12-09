@@ -14,7 +14,7 @@ def ms(us):
 def text(r, source=""):
     out = []
     t = r["trace"]
-    out.append(f"Holdup: {source}")
+    out.append(f"Culprit: {source}")
     out.append(f"  QNX {t['TRACE_SYS_RELEASE']} on {t['TRACE_MACHINE']}, {r['seconds']} s of trace")
     out.append(f"  thread {r['thread']}: {r['jobs']} jobs, deadline {ms(r['deadline_us'])}")
     out.append(f"  response time: mean {ms(r['mean_response_us'])}, 99% under "
@@ -109,7 +109,7 @@ def page(r, source=""):
     ok = not r["late"]
     b = [f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Holdup: {e(source)}</title>
+<title>Culprit: {e(source)}</title>
 <style>
 body{{font:16px/1.5 system-ui,sans-serif;color:#1d2330;background:#fff;max-width:960px;margin:2rem auto;padding:0 1rem}}
 h1{{font-size:1.6rem;margin:0}} h2{{font-size:1.2rem;margin:2rem 0 .3rem}}
@@ -124,7 +124,7 @@ table{{border-collapse:collapse}} td,th{{padding:.25rem .9rem .25rem 0;text-alig
 .key i{{display:inline-block;width:.8rem;height:.8rem;margin-right:.3rem;vertical-align:-1px}}
 code{{background:#f1f2f5;padding:0 .25rem;border-radius:3px}}
 </style>
-<h1>Holdup</h1>
+<h1>Culprit</h1>
 <div class="sub">{e(source)} · QNX {e(t['TRACE_SYS_RELEASE'])} on {e(t['TRACE_MACHINE'])} · {r['seconds']} s of kernel trace</div>
 <div class="verdict">{'Every job met its deadline.' if ok else f"{r['late']} of {r['jobs']} jobs missed the deadline ({r['late_percent']}%)."}</div>
 <table><tr><th>Thread</th><th>Deadline</th><th>Mean</th><th>99% under</th><th>Worst</th></tr>
