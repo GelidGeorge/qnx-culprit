@@ -148,7 +148,7 @@ Now the other bug, with the same symptoms:
 ```
 
 Same numbers, different cause, opposite fix. Here inheritance worked (the tool saw
-`sensor_srv` serve at 50); the planner simply outranks the control loop.
+`sensor_srv` serve at 50); the planner outranks the control loop.
 
 Add `--html report.html` to either command for a page with a timeline of the worst case.
 

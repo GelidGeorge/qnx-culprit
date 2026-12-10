@@ -13,7 +13,7 @@ Four QNX 8.0 processes, all pinned to CPU 0 and scheduled SCHED_FIFO:
 
 | Bug | What changes | What the trace shows |
 |---|---|---|
-| `none` | – | sensor_srv serves at priority 50 (inherited from motor_ctl). No misses. |
+| `none` | - | sensor_srv serves at priority 50 (inherited from motor_ctl). No misses. |
 | `inversion` | sensor_srv's channel gets `_NTO_CHF_FIXED_PRIORITY` | motor_ctl starts on time, then waits REPLY-blocked. sensor_srv stays at priority 10 and the planner (30) runs over it. |
 | `hog` | planner runs at 60, above motor_ctl | motor_ctl is READY but preempted, so its *release* is late, not its sensor read. |
 | `logblock` | motor_ctl logs with `MsgSend()` instead of `MsgSendPulse()` | Every 100th cycle motor_ctl waits about 2.5 ms in SEND/REPLY while the logger runs slow I/O at inherited priority 50. |
