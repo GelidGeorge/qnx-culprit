@@ -125,7 +125,7 @@ toolchain `qcc -Vgcc_ntoaarch64le` (GCC 12.2); host tool Python 3.8 or newer.
 Instructions: README.md.
 
 ### Contact
-GelidGeorge: open an issue on the repository, or write to removed+devpost-qnx@gmail.com.
+GelidGeorge: open an issue on the repository.
 
 ## Video plan (under 3 minutes)
 

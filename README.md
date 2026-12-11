@@ -182,8 +182,7 @@ and runs Culprit on it. Details: [target/README.md](target/README.md).
 
 ## Contact
 
-GelidGeorge. Questions and bug reports: open an issue on this repository, or write to
-<removed+github-qnx@gmail.com>.
+GelidGeorge. Questions and bug reports: open an issue on this repository.
 
 ## License
 
