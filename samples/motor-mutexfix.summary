@@ -1,0 +1,6 @@
+planner bug=mutexfix prio=30
+logger bug=mutexfix
+sensor_srv bug=mutexfix fixed_prio=0
+motor_ctl bug=mutexfix period=1000us deadline=700us
+motor_ctl: bug=mutexfix cycles=4000 misses=0 (0.00%) mean_resp=233us worst_resp=372us at cycle 3728
+-rw-r--r--  2 root root 6868279 2026-12-11 21:54 /dev/shmem/culprit_mutexfix.kev

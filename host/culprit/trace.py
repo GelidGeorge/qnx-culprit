@@ -4,6 +4,7 @@ What comes out is small and plain:
   Trace.states[(pid, tid)]  list of (time_us, state, priority, line)   one entry per change
   Trace.running[cpu]        list of (time_us, (pid, tid), priority)    who got that CPU, when
   Trace.sends               list of Send: a thread's MsgSend and the server that took it
+  Trace.mutex_waits         list of MutexWait: a thread blocked on a mutex, and its holder
   Trace.user                list of (time_us, code, d0, d1, (pid, tid), line)
   Trace.names               names of processes and threads
 
@@ -38,6 +39,22 @@ class Send:
     line: int = 0
 
 
+@dataclass
+class MutexWait:
+    """`waiter` was blocked on the mutex at address `sync_p` from t0 to t1.
+
+    The holder is the thread that released it: the kernel call SyncMutexUnlock on the
+    same address, made by another thread while `waiter` was blocked. Only the owner of a
+    mutex can unlock it, so that thread held it."""
+    waiter: tuple
+    sync_p: str
+    t0: float
+    t1: float = None
+    holder: tuple = None
+    line: int = 0
+    unlock_line: int = 0
+
+
 class Trace:
     def __init__(self):
         self.hz = 24e6
@@ -46,6 +63,8 @@ class Trace:
         self.running = {}
         self.sends = []
         self.sends_by = {}            # client thread -> its sends, in time order
+        self.mutex_waits = []
+        self.mutex_by = {}            # waiting thread -> its mutex waits, in time order
         self.ran_on = {}              # thread -> [(time_us, cpu)]
         self.user = []
         self.proc_names = {}
@@ -131,6 +150,13 @@ class Trace:
             return s[i]
         return None
 
+    def mutex_at(self, th, t):
+        """The mutex wait thread `th` was in at time t, if any."""
+        for w in reversed(self.mutex_by.get(th, [])):
+            if w.t0 <= t + 1:
+                return w if (w.t1 is None or w.t1 > t) else None
+        return None
+
     @staticmethod
     def _bis(s, t):
         lo, hi = 0, len(s)
@@ -152,6 +178,25 @@ def parse(path):
     pending_server = {}            # cpu -> server pid named by the last SND_MESSAGE
     waiting = {}                   # server pid -> [Send] sent but not yet received
     name_block = None              # a PROCCREATE_NAME / PROCTHREAD_NAME being read
+    call_block = None              # a SYNC_MUTEX_LOCK / UNLOCK kernel call being read
+    last_lock = {}                 # thread -> sync_p of its last SyncMutexLock call
+    open_mutex = {}                # waiting thread -> MutexWait not yet over
+
+    def close_call():
+        nonlocal call_block
+        if not call_block:
+            return
+        kind, th, n0, f = call_block
+        call_block = None
+        sp = f.get("sync_p", "").strip()
+        if not sp or th is None:
+            return
+        if kind == "LOCK":
+            last_lock[th] = sp
+        else:                                      # UNLOCK: th held this mutex
+            for w in open_mutex.values():
+                if w.sync_p == sp and w.waiter != th and w.holder is None:
+                    w.holder, w.unlock_line = th, n0
 
     def close_name():
         nonlocal name_block
@@ -173,7 +218,11 @@ def parse(path):
         for n, line in enumerate(fh, 1):
             m = EVENT.match(line)
             if not m:
-                if name_block:
+                if call_block:
+                    c = CONT.match(line)
+                    if c:
+                        call_block[3][c[1]] = c[2]
+                elif name_block:
                     c = CONT.match(line)
                     if c:
                         name_block[1][c[1]] = c[2]
@@ -184,6 +233,7 @@ def parse(path):
                         tr.hz = float(v)
                 continue
             close_name()
+            close_call()
             lsb, cpu, cls, ev, rest = int(m[1], 16), int(m[2]), m[3], m[4], m[5]
             if cls == "CONTROL":
                 if ev == "TIME":
@@ -221,7 +271,14 @@ def parse(path):
                         tr.sends.append(s)
                         waiting.setdefault(s.server_pid, []).append(s)
                         tr.sends_by.setdefault(th, []).append(s)
-                elif state == "READY" and th in open_send:
+                elif state == "MUTEX" and th not in open_mutex and th in last_lock:
+                    w = MutexWait(th, last_lock[th], t, line=n)
+                    open_mutex[th] = w
+                    tr.mutex_waits.append(w)
+                    tr.mutex_by.setdefault(th, []).append(w)
+                if state in ("READY", "RUNNING") and th in open_mutex:
+                    open_mutex.pop(th).t1 = t
+                if state == "READY" and th in open_send:
                     open_send.pop(th).t1 = t
             elif cls == "COMM":
                 f = dict(FIELD.findall(rest))
@@ -235,6 +292,9 @@ def parse(path):
                     s = q.pop(0) if q else None
                     if s:
                         s.server, s.t_recv = srv, t
+            elif cls == "KER_CALL" and ev.startswith(("SYNC_MUTEX_LOCK", "SYNC_MUTEX_UNLOCK")):
+                kind = "UNLOCK" if ev.startswith("SYNC_MUTEX_UNLOCK") else "LOCK"
+                call_block = (kind, current.get(cpu), n, {})
             elif cls == "USREVENT":
                 f = dict(FIELD.findall(rest))
                 code = int(ev.split(":")[1]) if ":" in ev else -1
@@ -244,4 +304,5 @@ def parse(path):
                 name_block = (ev, {})
             tr.lines = n
     close_name()
+    close_call()
     return tr

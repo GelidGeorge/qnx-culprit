@@ -15,6 +15,11 @@
  *   hog        planner runs above motor_ctl's priority (high-priority CPU hog)
  *   logblock   motor_ctl does a blocking MsgSend() to the slow logger inside the
  *              loop, instead of a non-blocking pulse
+ *   mutex      motor_ctl shares a calibration table with a low-priority calibration
+ *              thread under a mutex created with PTHREAD_PRIO_NONE: the holder does not
+ *              inherit motor_ctl's priority, and the planner preempts it (priority
+ *              inversion through a mutex)
+ *   mutexfix   the same, with QNX's default mutex (PTHREAD_PRIO_INHERIT): the fix
  *
  * Every process pins itself to CPU 0 so the contention is deterministic.
  */
@@ -43,6 +48,11 @@
 #define DEMO_LOG_EVERY        100  /* motor_ctl logs once per this many cycles */
 #define DEMO_PLANNER_BURST_US 6000 /* planner computes this long ... */
 #define DEMO_PLANNER_IDLE_US  14000/* ... then sleeps this long */
+#define DEMO_PRIO_CALIB       10   /* mutex bugs: the calibration thread in motor_ctl */
+#define DEMO_CALIB_PREP_US    1700 /* it prepares an update without the mutex (0 to this
+                                      long: the work varies), then ... */
+#define DEMO_CALIB_HOLD_US    300  /* ... writes the table under the mutex this long, ... */
+#define DEMO_CALIB_EVERY_US   2000 /* ... this often */
 
 /* ---- names ---- */
 #define DEMO_SENSOR_PATH      "/dev/sensor"
@@ -65,6 +75,8 @@ enum demo_event {
     DEMO_EV_PLAN_IDLE    = 141, /* planner: d0 = burst no, d1 = 0                 */
     DEMO_EV_LOG_BEGIN    = 150, /* logger: d0 = msg no, d1 = 1 sync / 0 pulse     */
     DEMO_EV_LOG_END      = 151, /* logger: d0 = msg no, d1 = work (us)            */
+    DEMO_EV_CALIB_LOCK   = 160, /* calibration thread: d0 = update no, d1 = 0     */
+    DEMO_EV_CALIB_UNLOCK = 161, /* calibration thread: d0 = update no, d1 = 0     */
 };
 
 /* Log message to the logger (synchronous MsgSend). */
@@ -79,7 +91,8 @@ struct demo_log_msg {
     char     text[48];
 };
 
-enum demo_bug { DEMO_BUG_NONE, DEMO_BUG_INVERSION, DEMO_BUG_HOG, DEMO_BUG_LOGBLOCK };
+enum demo_bug { DEMO_BUG_NONE, DEMO_BUG_INVERSION, DEMO_BUG_HOG, DEMO_BUG_LOGBLOCK,
+                DEMO_BUG_MUTEX, DEMO_BUG_MUTEXFIX };
 
 static inline enum demo_bug demo_parse_bug(const char *s)
 {
@@ -87,6 +100,8 @@ static inline enum demo_bug demo_parse_bug(const char *s)
     if (!strcmp(s, "inversion"))       return DEMO_BUG_INVERSION;
     if (!strcmp(s, "hog"))             return DEMO_BUG_HOG;
     if (!strcmp(s, "logblock"))        return DEMO_BUG_LOGBLOCK;
+    if (!strcmp(s, "mutex"))           return DEMO_BUG_MUTEX;
+    if (!strcmp(s, "mutexfix"))        return DEMO_BUG_MUTEXFIX;
     return (enum demo_bug)-1;
 }
 
@@ -97,6 +112,8 @@ static inline const char *demo_bug_name(enum demo_bug b)
     case DEMO_BUG_INVERSION: return "inversion";
     case DEMO_BUG_HOG:       return "hog";
     case DEMO_BUG_LOGBLOCK:  return "logblock";
+    case DEMO_BUG_MUTEX:     return "mutex";
+    case DEMO_BUG_MUTEXFIX:  return "mutexfix";
     }
     return "?";
 }

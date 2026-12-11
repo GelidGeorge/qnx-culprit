@@ -16,7 +16,8 @@ For every late job the time between "due" and "done" is split into:
               higher priority had the CPU
   inversion   it, or the server working for it, was READY while a thread of LOWER
               priority than the late thread had the CPU
-  blocked     it waited on something else (mutex, sleep, ...)
+  holder      it waited on a mutex and the thread holding it was running
+  blocked     it waited on something else (sleep, a mutex with no known holder, ...)
   other       time the trace does not explain
 
 The largest share that is not `own` names the cause. Nothing here is a guess: every
@@ -28,7 +29,7 @@ from dataclasses import dataclass, field
 
 from .trace import BLOCKED
 
-CAUSES = ("inversion", "preempted", "server", "blocked", "own", "other")
+CAUSES = ("inversion", "preempted", "server", "holder", "blocked", "own", "other")
 
 
 @dataclass
@@ -42,6 +43,7 @@ class Job:
     who: dict = field(default_factory=dict)           # (cause, detail) -> microseconds
     evidence: list = field(default_factory=list)      # trace line numbers
     served_at: dict = field(default_factory=dict)     # server name -> lowest priority seen
+    held_at: dict = field(default_factory=dict)       # mutex holder name -> lowest priority seen
 
     @property
     def response(self):
@@ -159,6 +161,34 @@ def _blame_send(tr, job, victim_prio, send, a, b, depth=0):
             job.who[k] = job.who.get(k, 0) + d
 
 
+def _blame_holder(tr, job, victim_prio, w, a, b):
+    """The late thread waited from a to b on mutex wait `w`. Follow the holder."""
+    job.evidence.append(w.line)
+    if w.holder is None:
+        job.shares["blocked"] = job.shares.get("blocked", 0) + (b - a)
+        k = ("blocked", "on a mutex whose holder the trace does not show")
+        job.who[k] = job.who.get(k, 0) + (b - a)
+        return
+    job.evidence.append(w.unlock_line)
+    hname = tr.name(w.holder)
+    for x, y, state, prio, line in tr.intervals(w.holder, a, b):
+        d = y - x
+        low = job.held_at.get(hname)
+        if state in ("RUNNING", "READY") and (low is None or prio < low):
+            job.held_at[hname] = prio
+        if state == "RUNNING":
+            job.shares["holder"] = job.shares.get("holder", 0) + d
+            k = ("holder", f"{hname} held the mutex and was working")
+            job.who[k] = job.who.get(k, 0) + d
+        elif state == "READY":
+            job.evidence.append(line)
+            _blame_ready(tr, job, victim_prio, w.holder, x, y, f"{hname}, holding the mutex,")
+        else:
+            job.shares["blocked"] = job.shares.get("blocked", 0) + d
+            k = ("blocked", f"{hname} held the mutex while in state {state}")
+            job.who[k] = job.who.get(k, 0) + d
+
+
 def explain(tr, job):
     """Fill job.shares / job.who / job.evidence from the trace."""
     th = job.thread
@@ -178,6 +208,14 @@ def explain(tr, job):
                 _blame_send(tr, job, victim_prio, s, a, b)
             else:
                 job.shares["other"] = job.shares.get("other", 0) + d
+        elif state == "MUTEX":
+            w = tr.mutex_at(th, a)
+            if w:
+                _blame_holder(tr, job, victim_prio, w, a, b)
+            else:
+                job.shares["blocked"] = job.shares.get("blocked", 0) + d
+                k = ("blocked", "in state MUTEX")
+                job.who[k] = job.who.get(k, 0) + d
         elif state == "RECEIVE":
             # Waiting for the next piece of work while an earlier one is overdue: the
             # release itself was late (for example the timer pulse queued behind a block).
@@ -218,6 +256,18 @@ ADVICE = {
         "{victim} (priority {vp}) could not get the CPU: {detail}.",
         "Decide which of the two must win. Lower the other thread's priority below "
         "{vp}, or give it a budget (SCHED_SPORADIC) so it cannot run for this long."),
+    "inversion-mutex": (
+        "Priority inversion through a mutex",
+        "{victim} (priority {vp}) was held up by lower-priority {detail}.",
+        "The thread holding the mutex did not take on the waiting thread's priority. QNX "
+        "mutexes inherit priority by default (PTHREAD_PRIO_INHERIT): look for "
+        "pthread_mutexattr_setprotocol(..., PTHREAD_PRIO_NONE) where this mutex is created, or "
+        "use PTHREAD_PRIO_PROTECT with a ceiling of at least {vp}."),
+    "holder": (
+        "Waiting on a mutex held too long",
+        "{victim} was blocked on a mutex: {detail}.",
+        "Shorten the work done while holding the mutex, or let the high-priority thread "
+        "read a copy (double buffering) instead of waiting for the writer."),
     "server": (
         "Waiting on a server that takes too long",
         "{victim} was blocked in MsgSend: {detail}.",
@@ -265,7 +315,12 @@ def analyze(tr, jobs, deadline_us):
     findings = []
     for (cause, detail), js in sorted(groups.items(), key=lambda kv: -(len(kv[1]) + sum(followers[id(j)] for j in kv[1]))):
         worst = max(js, key=lambda j: j.response)
-        title, what, fix = ADVICE[cause]
+        held = {}
+        for j in js:
+            for s, p in j.held_at.items():
+                held[s] = min(p, held.get(s, p))
+        key = "inversion-mutex" if cause == "inversion" and "holding the mutex" in detail else cause
+        title, what, fix = ADVICE[key]
         victim = tr.name(worst.thread)
         shares = defaultdict(float)
         for j in js:
@@ -289,6 +344,7 @@ def analyze(tr, jobs, deadline_us):
             "mean_response_us": round(sum(j.response for j in js) / len(js)),
             "time_us": {c: round(v) for c, v in sorted(shares.items(), key=lambda kv: -kv[1])},
             "server_priority_seen": served,
+            "holder_priority_seen": held,
             "victim_priority": worst.victim_prio,
             "evidence_lines": sorted(set(worst.evidence + [worst.line]))[:12],
             "example": _timeline(tr, worst),
@@ -313,6 +369,9 @@ def analyze(tr, jobs, deadline_us):
 def _timeline(tr, job):
     """The worst job as rows of (thread, [(start_us, end_us, state, priority)]), times from `due`."""
     threads = [job.thread]
+    for w in tr.mutex_by.get(job.thread, []):
+        if w.holder and w.t0 < job.done and (w.t1 or job.done) > job.due and w.holder not in threads:
+            threads.append(w.holder)
     for s in tr.sends_by.get(job.thread, []):
         if s.server and s.t0 < job.done and (s.t1 or job.done) > job.due:
             if s.server not in threads:

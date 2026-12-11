@@ -3,7 +3,7 @@ import html
 import json
 
 CAUSE_WORD = {"inversion": "lower-priority thread had the CPU", "preempted": "same or higher priority thread had the CPU",
-              "server": "waiting on a server", "blocked": "blocked", "own": "its own work",
+              "server": "waiting on a server", "holder": "mutex holder working", "blocked": "blocked", "own": "its own work",
               "other": "not explained"}
 
 
@@ -37,6 +37,10 @@ def text(r, source=""):
             if p < f["victim_priority"]:
                 out.append(f"    Proof: {s} ran at priority {p} while serving a priority-"
                            f"{f['victim_priority']} client. It did not inherit.")
+        for s, p in f.get("holder_priority_seen", {}).items():
+            if p < f["victim_priority"]:
+                out.append(f"    Proof: {s} ran at priority {p} while holding a mutex a priority-"
+                           f"{f['victim_priority']} thread was waiting for. It did not inherit.")
         out.append(f"    Worst case: job {f['worst_job']} took {ms(f['worst_response_us'])} "
                    f"(at {f['worst_at_s']} s)")
         out.append(f"    Check it yourself: trace lines {', '.join(map(str, f['evidence_lines'][:6]))}")
@@ -143,6 +147,10 @@ code{{background:#f1f2f5;padding:0 .25rem;border-radius:3px}}
             if p < f["victim_priority"]:
                 b.append(f'<p class="proof">Proof: {e(s)} ran at priority {p} while serving a '
                          f'priority-{f["victim_priority"]} client. It did not inherit.</p>')
+        for s, p in f.get("holder_priority_seen", {}).items():
+            if p < f["victim_priority"]:
+                b.append(f'<p class="proof">Proof: {e(s)} ran at priority {p} while holding a mutex a '
+                         f'priority-{f["victim_priority"]} thread was waiting for. It did not inherit.</p>')
         b.append(f'<p>Where the time went: {e(parts)}.</p>')
         b.append(f'<p>Worst case: job {f["worst_job"]}, {ms(f["worst_response_us"])}, at {f["worst_at_s"]} s.</p>')
         b.append(_svg(f["example"]))

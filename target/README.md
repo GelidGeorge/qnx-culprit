@@ -17,6 +17,8 @@ Four QNX 8.0 processes, all pinned to CPU 0 and scheduled SCHED_FIFO:
 | `inversion` | sensor_srv's channel gets `_NTO_CHF_FIXED_PRIORITY` | motor_ctl starts on time, then waits REPLY-blocked. sensor_srv stays at priority 10 and the planner (30) runs over it. |
 | `hog` | planner runs at 60, above motor_ctl | motor_ctl is READY but preempted, so its *release* is late, not its sensor read. |
 | `logblock` | motor_ctl logs with `MsgSend()` instead of `MsgSendPulse()` | Every 100th cycle motor_ctl waits about 2.5 ms in SEND/REPLY while the logger runs slow I/O at inherited priority 50. |
+| `mutex` | motor_ctl starts a calibration thread (priority 10) that rewrites a table every 2 ms under a mutex created with `PTHREAD_PRIO_NONE`; each cycle reads the table under the same mutex | motor_ctl blocks in MUTEX while the holder stays at priority 10 and the planner (30) runs over it. |
+| `mutexfix` | The same, with QNX's default mutex (`PTHREAD_PRIO_INHERIT`) | The holder is raised to 50 while motor_ctl waits, finishes, and no cycle is late. |
 
 Measured on the patched-QEMU hvf VM (2026-11-29), 3 s per run:
 
@@ -26,6 +28,13 @@ Measured on the patched-QEMU hvf VM (2026-11-29), 3 s per run:
 | inversion | 1,144 (38%) | 1,550 µs | 6,652 µs |
 | hog | 1,144 (38%) | 1,545 µs | 6,274 µs |
 | logblock | 90 (3%) | 301 µs | 2,777 µs |
+
+Measured on the same VM on 2026-12-12, 4 s per run:
+
+| Bug | Misses / 4,000 | Mean response | Worst response |
+|---|---|---|---|
+| mutex | 415 (10.38%) | 2,875 µs | 39,795 µs |
+| mutexfix | 0 | 233 µs | 372 µs |
 
 `inversion` and `hog` produce the same miss statistics. Only the kernel trace tells them apart, which is the case for Culprit.
 

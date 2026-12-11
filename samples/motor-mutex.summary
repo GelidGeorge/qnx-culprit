@@ -1,0 +1,6 @@
+logger bug=mutex
+sensor_srv bug=mutex fixed_prio=0
+planner bug=mutex prio=30
+motor_ctl bug=mutex period=1000us deadline=700us
+motor_ctl: bug=mutex cycles=4000 misses=415 (10.38%) mean_resp=2875us worst_resp=39795us at cycle 3922
+-rw-r--r--  2 root root 6861377 2026-12-11 21:54 /dev/shmem/culprit_mutex.kev

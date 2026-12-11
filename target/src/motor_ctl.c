@@ -12,6 +12,11 @@
  * Trace markers (user events, see demo.h) record releases, sensor round trips,
  * logging and deadline misses so the analyzer can line them up with kernel events.
  *
+ * With "-b mutex" or "-b mutexfix" a calibration thread (priority DEMO_PRIO_CALIB) updates
+ * a table every DEMO_CALIB_EVERY_US, holding a mutex for DEMO_CALIB_HOLD_US; each cycle
+ * reads the table under the same mutex. "mutex" creates it with PTHREAD_PRIO_NONE (no
+ * priority inheritance); "mutexfix" keeps QNX's default, PTHREAD_PRIO_INHERIT.
+ *
  *   motor_ctl [-b bug] [-d seconds]
  */
 #include <stdio.h>
@@ -21,8 +26,30 @@
 #include <errno.h>
 #include <signal.h>
 #include <time.h>
+#include <pthread.h>
 #include <sys/dispatch.h>
 #include "demo.h"
+
+static pthread_mutex_t calib_mu;
+static volatile int32_t calib_table[16];
+
+static void *calib_thread(void *arg)
+{
+    if (demo_setup_thread("calibrate", DEMO_PRIO_CALIB) == -1) return NULL;
+    struct timespec every = { 0, DEMO_CALIB_EVERY_US * 1000L };
+    for (uint32_t n = 1;; n++) {
+        nanosleep(&every, NULL);
+        demo_spin_us((n * 389u) % DEMO_CALIB_PREP_US);  /* prepare the update, no lock held;
+                                                         * how long varies from update to update */
+        pthread_mutex_lock(&calib_mu);
+        demo_trace(DEMO_EV_CALIB_LOCK, (int)n, 0);
+        demo_spin_us(DEMO_CALIB_HOLD_US);          /* recompute the table */
+        for (int i = 0; i < 16; i++) calib_table[i] = (int32_t)(n + i);
+        demo_trace(DEMO_EV_CALIB_UNLOCK, (int)n, 0);
+        pthread_mutex_unlock(&calib_mu);
+    }
+    return NULL;
+}
 
 int main(int argc, char **argv)
 {
@@ -33,11 +60,24 @@ int main(int argc, char **argv)
         if (opt == 'd') secs = atoi(optarg);
     }
     if ((int)bug < 0 || secs <= 0) {
-        fprintf(stderr, "usage: motor_ctl [-b none|inversion|hog|logblock] [-d seconds]\n");
+        fprintf(stderr, "usage: motor_ctl [-b none|inversion|hog|logblock|mutex|mutexfix] [-d seconds]\n");
         return 1;
     }
 
     if (demo_setup_thread("motor_ctl", DEMO_PRIO_MOTOR) == -1) return 1;
+
+    const int use_calib = bug == DEMO_BUG_MUTEX || bug == DEMO_BUG_MUTEXFIX;
+    if (use_calib) {
+        pthread_mutexattr_t ma;
+        pthread_mutexattr_init(&ma);
+        if (bug == DEMO_BUG_MUTEX)                                         /* THE BUG */
+            pthread_mutexattr_setprotocol(&ma, PTHREAD_PRIO_NONE);
+        else
+            pthread_mutexattr_setprotocol(&ma, PTHREAD_PRIO_INHERIT);      /* QNX's default */
+        if (pthread_mutex_init(&calib_mu, &ma) != 0) { perror("pthread_mutex_init"); return 1; }
+        pthread_t ct;
+        if (pthread_create(&ct, NULL, calib_thread, NULL) != 0) { perror("calib thread"); return 1; }
+    }
 
     int sensor = -1;
     for (int i = 0; i < 50 && (sensor = open(DEMO_SENSOR_PATH, O_RDONLY)) == -1; i++) usleep(100000);
@@ -96,7 +136,12 @@ int main(int argc, char **argv)
         }
         demo_trace(DEMO_EV_SENSOR_REPLY, (int)n, (int)((demo_now_ns() - t) / 1000));
 
-        /* 2. control law */
+        /* 2. control law (with the mutex bugs: using the shared calibration table) */
+        if (use_calib) {
+            pthread_mutex_lock(&calib_mu);
+            sample += calib_table[n % 16];
+            pthread_mutex_unlock(&calib_mu);
+        }
         demo_spin_us(DEMO_MOTOR_WORK_US);
 
         /* 3. status log */

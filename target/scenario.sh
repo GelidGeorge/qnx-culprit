@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Host side: run one demo scenario on the virtual machine, fetch its kernel trace, decode
 # it with the SDP's traceprinter, and hand it to Culprit.
-#   ./target/scenario.sh <none|inversion|hog|logblock> [seconds]
+#   ./target/scenario.sh <none|inversion|hog|logblock|mutex|mutexfix> [seconds]
 # Output: traces/<bug>.kev, <bug>.txt (traceprinter), <bug>.summary
 set -euo pipefail
 BUG="${1:-none}"

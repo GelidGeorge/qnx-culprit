@@ -36,7 +36,7 @@ class MotorDemo(unittest.TestCase):
         self.assertEqual(r["findings"], [])
 
     def test_late_counts_match_what_the_target_counted(self):
-        for bug in ("none", "inversion", "hog", "logblock"):
+        for bug in ("none", "inversion", "hog", "logblock", "mutex", "mutexfix"):
             _tr, r = motor(bug)
             self.assertEqual(r["late"], target_count(bug), bug)
 
@@ -75,6 +75,35 @@ class MotorDemo(unittest.TestCase):
         tr, r = motor("inversion")
         for line in r["findings"][0]["evidence_lines"]:
             self.assertTrue(0 < line <= tr.lines)
+
+
+class MutexInversion(unittest.TestCase):
+    """The fourth bug: a mutex shared with a low-priority thread, inheritance switched off."""
+
+    def test_the_holder_is_followed_and_the_inversion_named(self):
+        tr, r = motor("mutex")
+        self.assertGreater(r["late"], 0)
+        f = r["findings"][0]
+        self.assertEqual(f["cause"], "inversion")
+        self.assertIn("through a mutex", f["title"])
+        self.assertIn("planner (priority 30)", f["what"])
+        self.assertIn("calibrate, holding the mutex", f["what"])
+        self.assertEqual(f["holder_priority_seen"]["motor_ctl/calibrate"], 10)   # did not inherit 50
+        self.assertIn("PTHREAD_PRIO_NONE", f["fix"])
+
+    def test_the_evidence_includes_the_holders_unlock(self):
+        tr, r = motor("mutex")
+        path = os.path.join(ROOT, "samples", "motor-mutex.txt.gz")
+        import gzip
+        with gzip.open(path, "rt") as fh:
+            lines = fh.read().split("\n")
+        cited = [lines[n - 1] for n in r["findings"][0]["evidence_lines"]]
+        self.assertTrue(any("SYNC_MUTEX_UNLOCK" in l for l in cited))
+        self.assertTrue(any("THMUTEX" in l and "priority:50" in l for l in cited))
+
+    def test_with_qnx_default_mutex_nothing_is_late(self):
+        _tr, r = motor("mutexfix")
+        self.assertEqual(r["late"], 0)
 
 
 class RelayCar(unittest.TestCase):

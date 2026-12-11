@@ -58,10 +58,14 @@ Recorded QNX 8.0 traces are in `samples/`.
 ```
 
 ```bash
+./culprit analyze samples/motor-mutex.txt.gz --events 101 --deadline 700us
+```
+
+```bash
 python3 -m unittest discover -s tests -v
 ```
 
-The last command runs the 9 checks: on every sample, the tool must reach the known answer.
+The last command runs the 12 checks: on every sample, the tool must reach the known answer.
 
 ## What it tells apart
 
@@ -69,8 +73,9 @@ The last command runs the 9 checks: on every sample, the tool must reach the kno
 |---|---|---|
 | **Priority inversion** | The late thread, or the server working for it, is READY while a thread of *lower* priority than the late thread has the CPU. Shown with the priority the server really ran at. | The server did not inherit: `_NTO_CHF_FIXED_PRIORITY` on its channel, or work handed to a low-priority worker. |
 | **Pushed aside** | A thread of the same or higher priority has the CPU. | Decide who must win; lower the other, or bound it with `SCHED_SPORADIC`. |
+| **Priority inversion through a mutex** | The late thread is blocked on a mutex. Culprit finds the holder (the thread that later unlocks the same mutex address in the kernel's `SyncMutexUnlock` call) and shows it READY at its own low priority while a middle-priority thread has the CPU. | The mutex was created with `PTHREAD_PRIO_NONE`; QNX's default, `PTHREAD_PRIO_INHERIT`, or `PTHREAD_PRIO_PROTECT` with a ceiling, fixes it. |
 | **Slow server** | The late thread is blocked in `MsgSend` while the server runs. | Use `MsgSendPulse`, or move the call out of the timed loop. |
-| **Blocked elsewhere** | Mutex, sleep, or waiting to be released because an earlier job overran. | Fix the earlier cause; check the mutex's protocol. |
+| **Blocked elsewhere** | Sleep, or waiting to be released because an earlier job overran. | Fix the earlier cause first. |
 | **Its own work** | The thread itself ran for most of the time. | The budget is too small for the work. |
 
 Late jobs that only started late behind an earlier one are counted with the job that
@@ -164,7 +169,8 @@ and runs Culprit on it. Details: [target/README.md](target/README.md).
 |---|---|
 | Reads QNX 8.0 instrumented-kernel traces: thread states, `MsgSend`/`MsgReceive`/`MsgReply` events, user events | `host/culprit/trace.py` |
 | Follows QNX message passing to the server thread and checks priority inheritance | `host/culprit/analyze.py` (`_blame_send`, `_blame_ready`) |
-| Demo system on QNX 8.0: resource manager (`resmgr_attach`), timer pulses, `name_attach`, `TraceEvent` user events, `_NTO_CHF_FIXED_PRIORITY` as the switchable bug | `target/src/`, `target/include/demo.h` |
+| Follows a blocked mutex to its holder from the kernel's `SyncMutexLock`/`SyncMutexUnlock` calls (`sync_p`) and checks the holder's priority | `host/culprit/trace.py` (`MutexWait`), `host/culprit/analyze.py` (`_blame_holder`) |
+| Demo system on QNX 8.0: resource manager (`resmgr_attach`), timer pulses, `name_attach`, `TraceEvent` user events, `_NTO_CHF_FIXED_PRIORITY` and a `PTHREAD_PRIO_NONE` mutex as switchable bugs | `target/src/`, `target/include/demo.h` |
 | Trace capture with `tracelogger`, decoding with the SDP's `traceprinter` | `target/run_demo.sh`, `target/scenario.sh` |
 | Recorded QNX 8.0 traces, with what the target counted for itself | `samples/` |
 
@@ -172,11 +178,12 @@ and runs Culprit on it. Details: [target/README.md](target/README.md).
 
 - It reads `traceprinter` text, not the binary `.kev` file, so the SDP is needed once to
   decode a trace.
-- Mutex owners are not followed: a job blocked on a mutex is reported as "blocked", not
-  traced to the thread holding it.
+- A mutex holder is found from its unlock call in the kernel, so it is found only for
+  waits that end in a kernel unlock (any contended mutex does). Condition variables and
+  semaphores are not followed yet.
 - "Who had the CPU" uses the CPU the waiting thread last ran on. That is exact for
   threads pinned to one CPU (the samples) and an approximation for threads that migrate.
-- It names causes from five patterns. A late job that fits none is reported as not
+- It names causes from six patterns. A late job that fits none is reported as not
   explained; it is never forced into a pattern.
 - Tested on QNX 8.0 aarch64 in QEMU. Not tested on hardware or on x86_64.
 

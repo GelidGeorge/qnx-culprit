@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs on the QNX target. Starts the demo system with one bug switched on,
 # records a kernel trace while motor_ctl runs, and leaves it in /dev/shmem.
-#   run_demo.sh <none|inversion|hog|logblock> [seconds]
+#   run_demo.sh <none|inversion|hog|logblock|mutex|mutexfix> [seconds]
 BUG=${1:-none}
 SECS=${2:-3}
 D=$(dirname "$0")
