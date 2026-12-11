@@ -1,15 +1,16 @@
 # Devpost draft: Culprit
 
-Category: **Developer Tooling & Host Tools**. Bonus entries: **Best Codelab / Tutorial**
+Category: **Developer Tooling & Host Tools**. Bonus entry (one per project is allowed; pick one on the form): **Best Codelab / Tutorial**
 (docs/codelab-find-a-missed-deadline.md: find why a QNX thread missed its deadline, from a
 kernel trace) and **Best use of QNX-specific Technologies**.
 
 Video rules: under 3 minutes, public on YouTube, no copyrighted music, no third-party
 logos or trademarks on screen.
 
-Status on 8 December 2026: the tool, the tests, the sample traces and the codelab are done.
-The video (`video/culprit.mp4`, rendered from `viz/video/v1.js`) carries a
-stand-in computer voice. The repository is not public yet.
+Status on 12 December 2026: the tool, 12 tests, the sample traces and the codelab are
+done. The video (`video/culprit.mp4`, rendered from `viz/video/v1.js`) carries a
+stand-in computer voice and does not show the mutex case yet. The repository is not
+public yet.
 
 ## Project name
 
@@ -43,9 +44,14 @@ trace and reports:
   worked;
 - **a gate for continuous integration**: `--gate` fails the build if any job was late.
 
-It follows QNX message passing: when the late thread is blocked in `MsgSend`, it finds
-the server thread that received the message and looks at what that thread was doing, and
-who had the CPU while it waited.
+It follows the two ways one QNX thread waits for another:
+- **Message passing:** when the late thread is blocked in `MsgSend`, it finds the server
+  thread that received the message, what that thread was doing, and who had the CPU.
+- **Mutexes:** when the late thread is blocked on a mutex, it finds the holder (the
+  thread whose `SyncMutexUnlock` kernel call releases the same mutex address) and shows
+  the holder's priority while it held the lock. On a mutex created with
+  `PTHREAD_PRIO_NONE` it proves the holder ran at priority 10 while a priority-50 thread
+  waited, and names the fix: QNX's default, `PTHREAD_PRIO_INHERIT`.
 
 It works with markers (one user trace event per job) or without changing the program
 (a job is one wake-up of a named thread).
@@ -56,6 +62,12 @@ late cycles of 3,000. One is a priority inversion (a server created with
 `_NTO_CHF_FIXED_PRIORITY`); the other is another program running at too high a priority.
 No counter tells them apart, and the fixes are opposite. Culprit names each
 one correctly, and shows that the 1,144 misses are 143 incidents.
+
+### The same bug through a mutex
+A fourth demo bug shares a calibration table between the 1 kHz loop and a priority-10
+thread, under a mutex with inheritance switched off: 415 of 4,000 cycles late. Culprit
+names it "priority inversion through a mutex", points at the holder's unlock in the
+trace, and `culprit compare` shows the fix (QNX's default mutex): 0 of 4,000 late.
 
 ### Tested on a program it was not written for
 I ran it on kernel traces from Relay, my separate car-to-car message layer for QNX.
@@ -73,8 +85,8 @@ inheritance on, no job in 1,670 was late.
   and priority over time and pairs each `MsgSend` with the server thread that received
   it; an analyzer that splits each late job's time by cause; text, JSON and one-page
   HTML reports with a timeline of the worst case.
-- **Checks:** 9 automated tests on recorded QNX 8.0 traces. The late counts must equal
-  what the program on QNX counted for itself (they do: 0, 1,144, 1,144 and 90).
+- **Checks:** 12 automated tests on recorded QNX 8.0 traces. The late counts must equal
+  what the program on QNX counted for itself (they do: 0, 1,144, 1,144, 90, 415 and 0).
 
 ### Challenges
 - Getting QNX 8.0 to run at native speed on an Apple Silicon laptop needed a patch to
@@ -92,7 +104,7 @@ at while it works for a client.
 
 ### What's next
 - Read the binary `.kev` file directly, so the SDP is not needed to decode.
-- Follow mutex owners the same way servers are followed.
+- Follow condition variables and semaphores the way mutexes and servers are followed.
 - A plain-language summary written by a language model from the proven facts. The tool
   is complete without it; today it uses no AI at run time.
 
@@ -101,7 +113,8 @@ at while it works for a client.
 |---|---|
 | Reads QNX 8.0 instrumented-kernel traces: thread states, message-passing events, user events | `host/culprit/trace.py` |
 | Follows `MsgSend` to the server thread and checks priority inheritance | `host/culprit/analyze.py` |
-| Demo system on QNX 8.0: `resmgr_attach`, timer pulses, `name_attach`, `TraceEvent`, `_NTO_CHF_FIXED_PRIORITY` | `target/src/`, `target/include/demo.h` |
+| Follows a blocked mutex to its holder from `SyncMutexLock`/`SyncMutexUnlock` kernel calls | `host/culprit/trace.py`, `host/culprit/analyze.py` |
+| Demo system on QNX 8.0: `resmgr_attach`, timer pulses, `name_attach`, `TraceEvent`, `_NTO_CHF_FIXED_PRIORITY`, a `PTHREAD_PRIO_NONE` mutex | `target/src/`, `target/include/demo.h` |
 | Trace capture and decoding with `tracelogger` and `traceprinter` | `target/run_demo.sh`, `target/scenario.sh` |
 | Recorded QNX 8.0 traces and what the target counted for itself | `samples/` |
 
@@ -110,7 +123,7 @@ Everything. The first file was written on 28 November 2026.
 
 ### Honest limits
 - Reads `traceprinter` text, not the binary trace.
-- Does not follow mutex owners.
+- Follows message passing and mutexes; not condition variables or semaphores yet.
 - "Who had the CPU" is exact for threads pinned to one CPU and approximate for threads
   that migrate.
 - Tested on QNX 8.0 aarch64 in QEMU only; not on hardware.
@@ -134,5 +147,6 @@ GelidGeorge: open an issue on the repository.
 3. `culprit analyze` on the inversion: the cause, the proof, the timeline (50 s)
 4. `culprit analyze` on the hog: same numbers, different answer (25 s)
 5. The fix, and `culprit compare` before and after (25 s)
-6. It works on Relay, a program it was not written for (25 s)
-7. The gate for continuous integration, and the tests (15 s)
+6. The same inversion through a mutex: the holder found, the fix compared (20 s)
+7. It works on Relay, a program it was not written for (15 s)
+8. The gate for continuous integration, and the tests (10 s)
