@@ -1,6 +1,6 @@
 # Devpost draft: Culprit
 
-Category: **Developer Tooling & Host Tools**. Bonus entry (one per project is allowed; pick one on the form): **Best Codelab / Tutorial**
+Category: **Developer Tooling & Host Tools**. Bonus entries (a project can win at most one bonus prize): **Best Codelab / Tutorial**
 (docs/codelab-find-a-missed-deadline.md: find why a QNX thread missed its deadline, from a
 kernel trace) and **Best use of QNX-specific Technologies**.
 
