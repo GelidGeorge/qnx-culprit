@@ -1,0 +1,23 @@
+A real-time program on QNX misses a deadline now and then. Counters say how often, not why. The why is in the kernel trace: three hundred and thirty thousand lines for four seconds. Culprit reads it for you.
+
+A motor controller on QNX eight, a thousand cycles a second. Two different bugs give the same numbers: eleven hundred and forty-four late cycles of three thousand. From outside, you cannot tell them apart.
+
+One command runs it on QNX, records the kernel trace with trace logger, and decodes it with trace printer.
+
+Culprit reads the trace. Bug A is a priority inversion: the control loop, at priority fifty, waited on the sensor server, while a planner at thirty had the processor. Eleven hundred and forty-four late cycles are really a hundred and forty-three incidents. The proof: the server ran at priority ten for a priority fifty client. It did not inherit.
+
+The report draws the worst case. The loop waits, in yellow. The server is ready but kept off the processor, in red. The planner runs, in green.
+
+Bug B: same numbers, different answer. The planner runs at sixty, above the loop, and simply takes the processor. No inversion, a different fix.
+
+The fix for bug A is one flag. The server's channel had fixed priority, so it never took on its client's. Remove it, and QNX priority inheritance does the rest.
+
+Record again and compare: eleven hundred and forty-four late cycles become zero.
+
+The same trap hides in mutexes. A priority ten thread holds a lock the loop needs, with inheritance switched off. Culprit finds the holder from the kernel's unlock call, and proves it ran at priority ten while the planner had the processor. With the QNX default mutex: four hundred and fifteen late cycles become zero.
+
+It also works on code it was not written for: Relay, a separate car-to-car project. Sixteen freezes of up to four hundred milliseconds, same cause.
+
+Twelve tests check it against recorded QNX traces, and the gate option fails a build when any job is late.
+
+Culprit follows QNX messages and mutexes to the thread really at fault, checks priority inheritance, and gives the proof and the fix. It computes; it does not guess. Try it in one minute.
