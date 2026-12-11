@@ -1,0 +1,40 @@
+# Deadlines as a build check. Every push runs the tests, then puts recorded QNX 8.0 kernel
+# traces through Culprit's gate. To gate your own program, record a trace on your QNX target
+# (README, "Record your own trace"), commit the decoded text, and add a line like the first.
+name: timing
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  deadlines:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Tests on the recorded QNX 8.0 traces
+        run: python3 -m unittest discover -s tests -v
+
+      - name: A trace with no late job passes the gate
+        run: ./culprit analyze samples/motor-none.txt.gz --events 101 --deadline 700us --gate
+
+      - name: A trace with late jobs is stopped by the gate, and says why
+        run: ./tools/expect-late.sh samples/motor-inversion.txt.gz "Priority inversion"
+
+      - name: The report as a page
+        if: always()
+        run: ./culprit analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us --html report.html
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: timing-report-py${{ matrix.python }}
+          path: report.html

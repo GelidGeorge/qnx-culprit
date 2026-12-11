@@ -113,7 +113,10 @@ chain, meet two bugs with the same numbers, fix one and prove the fix.
 ./culprit analyze trace.txt --events 101 --deadline 700us --gate
 ```
 
-`--gate` exits with status 1 if any job was late, and the report says why. `--json`
+`--gate` exits with status 1 if any job was late, and the report says why.
+[.github/workflows/timing.yml](.github/workflows/timing.yml) is a ready GitHub workflow: it runs
+the tests, lets a trace with no late job through, checks that one with late jobs is stopped
+for the right reason, and keeps the HTML report. `--json`
 gives the whole analysis to another program.
 
 ## Record your own trace on QNX 8.0
