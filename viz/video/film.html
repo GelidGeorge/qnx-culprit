@@ -203,7 +203,7 @@ const KIND = {
       ${sc.notes ? `<div class="notes" style="left:1250px"><div class="eyebrow" data-at="0">Real output</div><h3 data-at="0">${sc.head || ""}</h3>${sc.notes.map((n, i) => `<div class="note" data-at="${n.at}"><span class="num">${i + 1}</span><div>${n.t}</div></div>`).join("")}</div>` : ""}`;
     const tnotes = [...el.querySelectorAll(".note")];
     const pre = el.querySelector("pre"), html = sc.text.map(paint);
-    const wide = (sc.notes ? 1110 : 1750) / (Math.max(...sc.text.map(l => l.length)) * 0.602), tall = 640 / (sc.text.length * 1.52);
+    const wide = (sc.notes ? 1030 : 1640) / (Math.max(...sc.text.map(l => l.length)) * 0.602), tall = 640 / (sc.text.length * 1.52);
     pre.style.fontSize = clamp(Math.min(wide, tall), 18, 32).toFixed(1) + "px";
     const end = sc.revealBy ?? 0.7;
     return { update(p, t, dur) {

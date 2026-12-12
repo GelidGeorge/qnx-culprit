@@ -60,8 +60,8 @@ window.FILM = {
       say: "Record again and compare: eleven hundred and forty-four late cycles become zero." },
 
     { kind: "term", chip: "through a mutex", title: "the host · the same trap, through a mutex instead of a message", revealBy: 0.5, head: "Following a mutex",
-      text: ["$ ./culprit analyze samples/motor-mutex.txt.gz --events 101 --deadline 700us", "Culprit: motor-mutex.txt.gz", "  QNX 8.0.0 on QEMU_virt, 5.0 s of trace", "  thread motor_ctl/thread 1: 4000 jobs, deadline 700 µs", "  response time: mean 2.88 ms, 99% under 39.25 ms, worst 39.80 ms", "  RESULT: 415 of 4000 jobs late (10.38%).", "", "  Cause 1: Priority inversion through a mutex  (415 late jobs)", "    What happened: motor_ctl/thread 1 (priority 50) was held up by lower-priority", "      planner (priority 30), which had the CPU while motor_ctl/calibrate, holding the", "      mutex, waited for it.", "    Proof: motor_ctl/calibrate ran at priority 10 while holding a mutex a priority-50", "      thread was waiting for. It did not inherit.", "    Check it yourself: trace lines 397969, 397973, 398003, 398041, 398056, 398084", "    Fix: ... look for pthread_mutexattr_setprotocol(..., PTHREAD_PRIO_NONE) where this", "      mutex is created. QNX's default is PTHREAD_PRIO_INHERIT.", "$ ./culprit compare samples/motor-mutex.txt.gz samples/motor-mutexfix.txt.gz ...", "late jobs                         415                      0", "VERDICT: fixed. No job is late any more."],
-      bad: ["415 of 4000 jobs late (10.38%)"], hl: ["Priority inversion through a mutex", "calibrate, holding the", "priority 10 while holding a mutex", "PTHREAD_PRIO_NONE"], ok: ["VERDICT: fixed. No job is late any more."],
+      text: ["$ ./culprit analyze samples/motor-mutex.txt.gz --events 101 --deadline 700us", "  thread motor_ctl/thread 1: 4000 jobs, deadline 700 µs", "  RESULT: 415 of 4000 jobs late (10.38%).", "", "  Cause 1: Priority inversion through a mutex  (415 late jobs)", "    What happened: motor_ctl/thread 1 (priority 50) was held up by", "      lower-priority planner (priority 30), which had the CPU while", "      motor_ctl/calibrate, holding the mutex, waited for it.", "    Proof: motor_ctl/calibrate ran at priority 10 while holding a mutex", "      a priority-50 thread was waiting for. It did not inherit.", "    Check it yourself: trace lines 397969, 397973, 398003, 398041", "    Fix: ... look for pthread_mutexattr_setprotocol(..., PTHREAD_PRIO_NONE)", "", "$ ./culprit compare samples/motor-mutex.txt.gz samples/motor-mutexfix.txt.gz", "    --events 101 --deadline 700us", "late jobs                         415                      0", "VERDICT: fixed. No job is late any more."],
+      bad: ["415 of 4000 jobs late (10.38%)"], hl: ["Priority inversion through a mutex", "calibrate, holding the mutex", "priority 10 while holding a mutex", "PTHREAD_PRIO_NONE"], ok: ["VERDICT: fixed. No job is late any more."],
       notes: [{ at: 0.08, t: "A calibration thread at <b>priority 10</b> shares a table with the loop, under a mutex with inheritance <b>switched off</b>." },
               { at: 0.4, t: "Culprit finds the holder: the thread whose <b>SyncMutexUnlock</b> kernel call releases the same mutex." },
               { at: 0.75, t: "QNX's default mutex: <b>415 to 0</b> late cycles of 4,000." }],
@@ -84,11 +84,11 @@ window.FILM = {
 
     { kind: "card", chip: "summary", title: "Culprit", small: true,
       lead: "A host tool for QNX 8.0 kernel traces. Python, nothing to install.",
-      points: [{ t: "Finds the late jobs, and <b>splits their time by cause</b>.", at: 0.15 },
-               { t: "Follows QNX <b>messages and mutexes</b> to the thread really at fault, and <b>checks priority inheritance</b>.", at: 0.32 },
-               { t: "Gives the <b>proof</b>, the trace lines, and the QNX fix.", at: 0.49 },
-               { t: "It computes; it does not guess. No AI runs inside it.", at: 0.66 },
-               { t: "Limits: reads decoded text, does not follow condition variables yet, tested in QEMU only.", at: 0.82 }],
+      points: [{ t: "Finds the late jobs, and <b>splits their time by cause</b>.", at: 0.12 },
+               { t: "Follows QNX <b>messages and mutexes</b> to the thread really at fault, and <b>checks priority inheritance</b>.", at: 0.26 },
+               { t: "Gives the <b>proof</b>, the trace lines, and the QNX fix.", at: 0.4 },
+               { t: "It computes; it does not guess. No AI runs inside it.", at: 0.54 },
+               { t: "Limits: reads decoded text, does not follow condition variables yet, tested in QEMU only.", at: 0.66 }],
       say: "Culprit follows QNX messages and mutexes to the thread really at fault, checks priority inheritance, and gives the proof and the fix. It computes; it does not guess. Try it in one minute." },
   ],
 };
