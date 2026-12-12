@@ -10,7 +10,7 @@ window.FILM = {
       lead: "Which deadline was missed on QNX, and why: read from the kernel trace, with proof.",
       points: [{ t: "A real-time loop on QNX 8.0 must finish every cycle within <b>700 microseconds</b>.", at: 0.3 },
                { t: "Sometimes it does not. The counters say <b>how often</b>. They do not say <b>why</b>.", at: 0.5 },
-               { t: "The reason is in the kernel trace: <b>330,000 lines</b> for four seconds.", at: 0.72 }],
+               { t: "The reason is in the kernel trace: <b>over 330,000 lines</b> for four seconds.", at: 0.72 }],
       say: "A real-time program on QNX misses a deadline now and then. Counters say how often, not why. The why is in the kernel trace: three hundred and thirty thousand lines for four seconds. Culprit reads it for you." },
 
     { kind: "table", chip: "same numbers, two bugs", title: "A 1 kHz motor controller on QNX 8.0, as counted by the program",
