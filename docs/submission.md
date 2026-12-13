@@ -22,6 +22,9 @@ Which deadline was missed on QNX, and why: read from the kernel trace, with proo
 
 ## Devpost description (paste and adjust)
 
+**Try it in your browser, nothing to install:** https://gelidgeorge.github.io/qnx-culprit/app.html
+It runs Culprit's own Python files with Pyodide, on the bundled QNX 8.0 traces or your own; the output is the same as the command line, and your trace stays on your machine.
+
 ### Inspiration
 A real-time program that misses its deadline one time in a thousand is the hardest kind
 of bug. QNX records everything needed to explain it in the kernel trace, but a few
@@ -55,6 +58,20 @@ It follows the two ways one QNX thread waits for another:
 
 It works with markers (one user trace event per job) or without changing the program
 (a job is one wake-up of a named thread).
+
+### How it differs from a trace viewer
+A trace viewer, such as the System Profiler in QNX Momentics, draws the events on a
+timeline; finding the cause is still the engineer's job. Culprit gives the answer and
+the means to check it:
+
+- it measures every job against **your** deadline, not just the events;
+- it follows the chain through message passing and mutexes to the thread that really
+  had the CPU;
+- it **proves** an inversion from the trace itself (the priority the server actually ran
+  at) and gives the line numbers, so nobody has to take the tool's word for it;
+- it names the QNX fix, and `compare` shows whether the fix worked;
+- `--gate` turns it into a test that fails a build;
+- it is standard-library Python: it runs on any host, in CI, and in a browser.
 
 ### The case that shows why it is needed
 The demo system has two different bugs that give **exactly the same numbers**: 1,144
