@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Culprit: which deadline was missed on QNX, and why</title><link rel="stylesheet" href="style.css">
+<main>
+<div class="tag">CULPRIT · QNX 8.0 · DEVELOPER TOOLING</div>
+<h1>Which deadline was missed on QNX, and why?</h1>
+<p class="lead">Culprit reads a QNX 8.0 kernel trace and says which jobs were late, what held each one up, the proof (priorities and trace line numbers you can check), and the QNX-specific fix.</p>
+<a class="btn" href="app.html">Try it in your browser</a>
+<a class="btn alt" href="https://github.com/GelidGeorge/qnx-culprit">Code</a>
+<a class="btn alt" href="https://github.com/GelidGeorge/qnx-culprit/blob/main/docs/codelab-find-a-missed-deadline.md">Codelab</a>
+<a class="btn alt" href="https://youtu.be/h1jldI4-KhQ">Video</a>
+<p class="muted">The browser app runs Culprit's own Python code (the same files as the command-line tool) in your browser with Pyodide. Your trace stays on your machine.</p>
+
+<h2>Same numbers, different bugs</h2>
+<p>A 1 kHz motor controller on QNX 8.0 (in QEMU) with a 700 µs deadline. Two different bugs give the same count of late cycles. Culprit tells them apart.</p>
+<pre id="ex">Loading the report made by the command-line tool…</pre>
+
+<h2>Reports for every bundled trace</h2>
+<p>Each was made by <code>./culprit analyze … --html</code> on the trace in <code>samples/</code>. Open one, or analyze the trace yourself in the app.</p>
+<table><tr><th>Trace</th><th>What it contains</th><th>Report</th></tr>
+<tr><td>motor-inversion</td><td>priority inversion through a server</td><td><a href="reports/motor-inversion.html">page</a> · <a href="reports/motor-inversion.txt">text</a></td></tr>
+<tr><td>motor-hog</td><td>a higher-priority CPU hog</td><td><a href="reports/motor-hog.html">page</a> · <a href="reports/motor-hog.txt">text</a></td></tr>
+<tr><td>motor-mutex</td><td>a mutex without priority inheritance</td><td><a href="reports/motor-mutex.html">page</a> · <a href="reports/motor-mutex.txt">text</a></td></tr>
+<tr><td>motor-mutexfix</td><td>the same mutex with QNX's default</td><td><a href="reports/motor-mutexfix.html">page</a> · <a href="reports/motor-mutexfix.txt">text</a></td></tr>
+<tr><td>motor-logblock</td><td>blocking on a slow logger</td><td><a href="reports/motor-logblock.html">page</a> · <a href="reports/motor-logblock.txt">text</a></td></tr>
+<tr><td>motor-none</td><td>no bug</td><td><a href="reports/motor-none.html">page</a> · <a href="reports/motor-none.txt">text</a></td></tr>
+<tr><td>relay-inheritance-off</td><td>Relay's driver with priority inheritance switched off</td><td><a href="reports/relay-inheritance-off.html">page</a> · <a href="reports/relay-inheritance-off.txt">text</a></td></tr>
+<tr><td>inversion vs none</td><td><code>culprit compare</code>, before and after the fix</td><td><a href="reports/compare-inversion-none.txt">text</a></td></tr>
+</table>
+
+<h2>Use it on your own system</h2>
+<pre>tracelogger -w -k 32 -b 1024 -s 4 -f /dev/shmem/run.kev   # on the QNX 8.0 target
+traceprinter -f run.kev > run.txt                          # on the host, with the SDP
+./culprit analyze run.txt --events 101 --deadline 700us --html report.html
+./culprit analyze run.txt --events 101 --deadline 700us --gate   # fail CI if any job was late</pre>
+<p class="muted">Python 3.8 or newer, nothing else. macOS, Linux or Windows. Traces in this site were recorded on QNX 8.0 in QEMU, not on real hardware.</p>
+</main>
+<script>fetch('reports/motor-inversion.txt').then(r=>r.text()).then(t=>document.getElementById('ex').textContent=t)</script>
+</html>

@@ -7,6 +7,9 @@ trace and tells you which jobs were late, what held them up, the proof, and the 
 It is a host tool (macOS, Linux or Windows; Python 3, nothing to install) for the text
 that QNX's own `traceprinter` writes.
 
+**Try it in your browser, nothing to install:** https://gelidgeorge.github.io/qnx-culprit/app.html
+(it runs these same Python files with Pyodide; your trace stays on your machine).
+
 ```text
 $ ./culprit analyze samples/motor-inversion.txt.gz --events 101 --deadline 700us
 Culprit: motor-inversion.txt.gz

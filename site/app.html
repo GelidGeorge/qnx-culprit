@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Culprit in your browser</title><link rel="stylesheet" href="style.css">
+<main>
+<div class="tag"><a href="./">CULPRIT</a> · IN YOUR BROWSER</div>
+<h1>Analyze a QNX 8.0 kernel trace</h1>
+<p class="muted">This page runs Culprit's own Python files (the same ones as the command-line tool) in your browser with <a href="https://pyodide.org">Pyodide</a>. Nothing is uploaded: your trace stays on your machine. The first run downloads Pyodide (about 10 MB).</p>
+<div class="row">
+ <div><label>Trace</label><select id="sample">
+  <option value="motor-inversion" data-mode="events">motor-inversion (sample)</option>
+  <option value="motor-hog" data-mode="events">motor-hog (sample)</option>
+  <option value="motor-mutex" data-mode="events">motor-mutex (sample)</option>
+  <option value="motor-mutexfix" data-mode="events">motor-mutexfix (sample)</option>
+  <option value="motor-logblock" data-mode="events">motor-logblock (sample)</option>
+  <option value="motor-none" data-mode="events">motor-none (sample)</option>
+  <option value="relay-inheritance-off" data-mode="thread">relay-inheritance-off (sample)</option>
+  <option value="__file">my own file (below)</option></select></div>
+ <div><label>Your traceprinter text (.txt or .txt.gz)</label><input type="file" id="file"></div>
+</div>
+<div class="row">
+ <div><label>Jobs marked by user event (--events)</label><input id="events" value="101"></div>
+ <div><label>or one wake-up of thread (--thread)</label><input id="thread" placeholder="driver"></div>
+ <div><label>server delivering the work (--wait-on)</label><input id="waiton" placeholder="carlink"></div>
+ <div><label>Deadline (--deadline)</label><input id="deadline" value="700us"></div>
+</div>
+<p><button class="btn" id="go">Analyze</button> <span id="status"></span></p>
+<p class="muted" id="cmd"></p>
+<pre id="out">Pick a trace and press Analyze.</pre>
+<iframe id="rep" title="Culprit report" hidden></iframe>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+const $=id=>document.getElementById(id); let py=null;
+const FILES=['__init__.py','__main__.py','analyze.py','report.py','trace.py'];
+$('sample').onchange=()=>{const o=$('sample').selectedOptions[0];
+  if(o.dataset.mode==='thread'){$('events').value='';$('thread').value='driver';$('waiton').value='carlink';$('deadline').value='2ms';}
+  else if(o.dataset.mode==='events'){$('events').value='101';$('thread').value='';$('waiton').value='';$('deadline').value='700us';}};
+$('file').onchange=()=>{$('sample').value='__file';};
+async function boot(){ if(py) return py; $('status').textContent='Loading Pyodide…';
+  py=await loadPyodide(); py.FS.mkdirTree('/w/culprit');
+  for(const f of FILES){ py.FS.writeFile('/w/culprit/'+f, await (await fetch('py/culprit/'+f)).text()); }
+  py.runPython("import sys; sys.path.insert(0,'/w')"); return py; }
+$('go').onclick=async()=>{ try{
+  $('go').disabled=true; const p=await boot(); let name;
+  if($('sample').value==='__file'){ const f=$('file').files[0]; if(!f) throw new Error('choose a file first');
+    name=f.name; p.FS.writeFile('/w/'+name,new Uint8Array(await f.arrayBuffer())); }
+  else { name=$('sample').value+'.txt.gz'; $('status').textContent='Downloading '+name+'…';
+    p.FS.writeFile('/w/'+name,new Uint8Array(await (await fetch('samples/'+name)).arrayBuffer())); }
+  const args=['analyze','/w/'+name];
+  if($('events').value.trim()) args.push('--events',$('events').value.trim());
+  else { args.push('--thread',$('thread').value.trim()); if($('waiton').value.trim()) args.push('--wait-on',$('waiton').value.trim()); }
+  args.push('--deadline',$('deadline').value.trim(),'--html','/w/report.html');
+  $('cmd').textContent='Same as: ./culprit '+args.join(' ').replaceAll('/w/','');
+  $('status').textContent='Analyzing…'; const t0=performance.now();
+  p.globals.set('ARGS',p.toPy(args));
+  const res=p.runPython(`
+import io, contextlib, os
+from culprit.__main__ import main
+if os.path.exists('/w/report.html'): os.remove('/w/report.html')
+buf=io.StringIO(); code=0
+with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+    try: code=main(list(ARGS))
+    except SystemExit as e: code=e.code if isinstance(e.code,int) else (print(e.code) or 2)
+[buf.getvalue(), os.path.exists('/w/report.html')]`).toJs();
+  $('out').textContent=res[0];
+  if(res[1]){ $('rep').srcdoc=p.FS.readFile('/w/report.html',{encoding:'utf8'}); $('rep').hidden=false; } else $('rep').hidden=true;
+  $('status').textContent='Done in '+((performance.now()-t0)/1000).toFixed(1)+' s';
+ }catch(e){ $('status').textContent='Error: '+e.message; } finally{ $('go').disabled=false; } };
+</script></html>

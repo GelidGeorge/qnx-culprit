@@ -13,3 +13,6 @@ viz/video/.build/
 video/*.mp4
 viz/video/voice/raw/
 viz/video/voice/*.mp3
+site/py/
+site/samples/
+site/reports/
