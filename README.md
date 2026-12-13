@@ -94,7 +94,7 @@ began the chain, so 1,144 misses read as "143 incidents", not 1,144 separate pro
 ## It works on programs it was not written for
 
 `samples/relay-inheritance-*.txt.gz` are kernel traces of a car computer from
-[Relay](https://github.com/GelidGeorge/relay-qnx), a separate car-to-car message layer
+[Relay](https://github.com/GelidGeorge/qnx-relay), a separate car-to-car message layer
 for QNX. Nothing in Relay knows about this tool.
 
 ```bash
