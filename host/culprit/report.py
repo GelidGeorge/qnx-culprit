@@ -159,5 +159,6 @@ code{{background:#f1f2f5;padding:0 .25rem;border-radius:3px}}
         b.append(f'<p class="sub">Check it yourself: trace lines '
                  f'{", ".join(map(str, f["evidence_lines"][:8]))}.</p>')
         b.append(f'<div class="fix"><b>Fix.</b> {e(f["fix"])}</div></div>')
-    b.append(f'<script type="application/json" id="data">{json.dumps(r).replace("</", "<\\/")}</script></html>')
+    data = json.dumps(r).replace("</", "<\\/")  # outside the f-string: Python < 3.12 rejects a backslash there
+    b.append(f'<script type="application/json" id="data">{data}</script></html>')
     return "\n".join(b)
